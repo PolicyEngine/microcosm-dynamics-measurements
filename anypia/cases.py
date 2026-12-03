@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from enum import IntEnum
 import random
 import re
@@ -20,6 +20,21 @@ class BenefitType(IntEnum):
     RETIREMENT = 1
     SURVIVOR = 2
     DISABILITY = 3
+
+
+class ProjectionType(IntEnum):
+    """Record 07/08 projection indicator (include/EarnProject.h:37-41).
+
+    SSA's value 0 (no projection) is represented by omitting the projection.
+    """
+
+    AVERAGE_WAGE = 1
+    CONSTANT = 2
+
+
+# Record numbers that the typed fields own. Every other record passes through
+# verbatim as Case.extra_records.
+TYPED_RECORDS = frozenset({1, 2, 3, 4, 6, 7, 8, 9, 10, 16, *range(22, 30), *range(69, 84)})
 
 
 @dataclass(frozen=True, order=True)
@@ -48,15 +63,33 @@ class Month:
 
     @classmethod
     def from_iso(cls, text: str) -> Month:
+        if not isinstance(text, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}", text):
+            raise ValueError(f"Expected YYYY-MM, got {text!r}")
         year, month = text.split("-")
         return cls(int(year), int(month))
 
 
 def money(value: Decimal | str | int) -> Decimal:
-    amount = Decimal(value)
+    try:
+        amount = Decimal(value)
+    except (InvalidOperation, TypeError, ValueError) as error:
+        raise ValueError(f"Expected a decimal amount: {value!r}") from error
     if not amount.is_finite() or amount < 0 or amount != amount.quantize(Decimal(".01")):
         raise ValueError(f"Expected nonnegative money with at most two decimals: {value!r}")
     return amount.quantize(Decimal(".01"))
+
+
+def _percent(value: Decimal | str | int) -> Decimal:
+    try:
+        amount = Decimal(value)
+    except (InvalidOperation, TypeError, ValueError) as error:
+        raise ValueError(f"Expected a decimal percentage: {value!r}") from error
+    if not amount.is_finite() or amount != amount.quantize(Decimal(".01")):
+        raise ValueError(f"Expected a percentage with at most two decimals: {value!r}")
+    amount = amount.quantize(Decimal(".01"))
+    if len(f"{amount:6.2f}") > 6:
+        raise ValueError(f"Projection percentage exceeds six columns: {value!r}")
+    return amount
 
 
 def _date_wire(value: date) -> str:
@@ -67,6 +100,38 @@ def _parse_date(text: str) -> date:
     if not re.fullmatch(r"[0-9]{8}", text):
         raise ValueError(f"Expected MMDDYYYY, got {text!r}")
     return date(int(text[4:]), int(text[:2]), int(text[2:4]))
+
+
+@dataclass(frozen=True)
+class Projection:
+    """Backward (record 07) or forward (record 08) earnings projection.
+
+    ``year`` is the first (backward) or last (forward) year of entered
+    earnings: piadata/piareadAny.cpp:111-150 sets EarnProject's first or last
+    year from it, and earnings rows 22-29 index from that entered span.
+    """
+
+    kind: ProjectionType
+    percent: Decimal
+    year: int
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "kind", ProjectionType(self.kind))
+        object.__setattr__(self, "percent", _percent(self.percent))
+        if not isinstance(self.year, int) or not 1937 <= self.year <= 2100:
+            raise ValueError("Projection year must lie within 1937..2100")
+
+    def wire(self) -> str:
+        return f"{int(self.kind)}{self.percent:6.2f}{self.year:04d}"
+
+    @classmethod
+    def parse(cls, text: str) -> Projection:
+        if not re.fullmatch(r"[12][ 0-9.+-]{6}[0-9]{4}", text):
+            raise ValueError(f"Expected projection type, six-column percent and year, got {text!r}")
+        projection = cls(ProjectionType(int(text[0])), _percent(text[1:7].strip()), int(text[7:]))
+        if projection.wire() != text:
+            raise ValueError(f"Projection percent is not in the canonical %6.2f form: {text!r}")
+        return projection
 
 
 @dataclass(frozen=True)
@@ -107,6 +172,16 @@ class FamilyMember:
 
 @dataclass(frozen=True)
 class Case:
+    """One worker and family in the typed subset of SSA's batch format.
+
+    ``earnings_years`` is record 06, the worker's earnings span. ``earnings``
+    holds the entered annual amounts written as rows 22-29. Those rows cover
+    the entered span: record 07's year to record 08's year when projections
+    are present, otherwise record 06's span. ``earnings`` may be empty only
+    when ``earnings_years`` is given; the case then writes no rows, as SSA's
+    own sample cases do when record 20 marks every year as maximum or low.
+    """
+
     ssn: str
     birth_date: date
     sex: str
@@ -119,9 +194,12 @@ class Case:
     family: tuple[FamilyMember, ...] = ()
     name: str = ""
     extra_records: tuple[str, ...] = ()
+    earnings_years: tuple[int, int] | None = None
+    backward_projection: Projection | None = None
+    forward_projection: Projection | None = None
 
     def __post_init__(self) -> None:
-        if not re.fullmatch(r"[0-9]{9}", self.ssn):
+        if not isinstance(self.ssn, str) or not re.fullmatch(r"[0-9]{9}", self.ssn):
             raise ValueError("Use a nine-digit synthetic SSN identifier")
         if self.sex not in ("male", "female"):
             raise ValueError("SSA's format supports male/female worker sex")
@@ -141,47 +219,87 @@ class Case:
         if any(period.cessation is None and (kind != BenefitType.DISABILITY or index)
                for index, period in enumerate(self.disability)):
             raise ValueError("A prior disability period requires cessation")
-        if not self.earnings:
-            raise ValueError("Supply at least one earnings year, including zero if appropriate")
-        first, last = min(self.earnings), max(self.earnings)
-        if first < 1937 or last > 2100 or last - first >= 80:
-            raise ValueError("Earnings must be an at-most-80-year span within 1937..2100")
-        # Missing interior years are explicitly zero; this is canonical in .pia.
-        earnings = {year: money(self.earnings.get(year, 0)) for year in range(first, last + 1)}
-        if any(len(f"{amount:.2f}") > 11 for amount in earnings.values()):
-            raise ValueError("Earnings exceed the source's eleven-column field")
-        object.__setattr__(self, "earnings", earnings)
+        if kind == BenefitType.DISABILITY and self.disability[0].cessation is not None:
+            # parseDisab1 reads cessation month, PIA and MFB only when the
+            # benefit type is not disability (piadata/piaread.cpp:480-489).
+            raise ValueError("SSA's reader skips cessation fields on a current disability period; omit them")
+        if not all(item is None or isinstance(item, Projection) for item in (self.backward_projection, self.forward_projection)):
+            raise ValueError("Projections must be Projection values or None")
+        self._normalize_earnings()
         if "\n" in self.name or "\r" in self.name:
             raise ValueError("Name must fit one record")
         if self.name and not self.name.isascii():
             raise ValueError("Use ASCII names in the calculator's legacy file format")
         seen_extra: set[int] = set()
         for line in self.extra_records:
-            if len(line) < 2 or not line.isascii() or not line[:2].isdigit() or "\n" in line or "\r" in line:
+            if not isinstance(line, str) or len(line) < 2 or not line.isascii() or not line[:2].isdigit() or "\n" in line or "\r" in line:
                 raise ValueError("Extra records must include a two-digit type and no newline")
             number = int(line[:2])
             if number in seen_extra:
                 raise ValueError("Extra record types must be unique")
             seen_extra.add(number)
-            if number in {1, 2, 3, 4, 6, 9, 10, 16} or 22 <= number <= 29 or 69 <= number <= 83:
-                raise ValueError("Extra record duplicates a typed field")
-            if number in {7, 8}:
-                raise ValueError("Projected earnings are outside the typed subset; use a raw .pia file")
+            if number in TYPED_RECORDS:
+                raise ValueError(f"Extra record {number:02d} duplicates a typed field")
             if not 5 <= number <= 97:
                 raise ValueError("Extra record number is outside the vendor format")
         object.__setattr__(self, "extra_records", tuple(sorted(self.extra_records, key=lambda line: int(line[:2]))))
 
+    def _normalize_earnings(self) -> None:
+        supplied = {}
+        for year, amount in self.earnings.items():
+            if not isinstance(year, int):
+                raise ValueError(f"Earnings years must be integers, got {year!r}")
+            supplied[year] = money(amount)
+        if self.earnings_years is None:
+            if not supplied:
+                raise ValueError("Supply at least one earnings year, or give earnings_years explicitly")
+            span = (min(supplied), max(supplied))
+        else:
+            span = tuple(self.earnings_years)
+            if len(span) != 2 or not all(isinstance(year, int) for year in span):
+                raise ValueError("earnings_years must be a (first, last) pair of integer years")
+        first, last = span
+        if first > last or first < 1937 or last > 2100 or last - first >= 80:
+            raise ValueError("Earnings must be an at-most-80-year span within 1937..2100")
+        object.__setattr__(self, "earnings_years", (first, last))
+        entered_first, entered_last = self.entered_years
+        if not first <= entered_first <= entered_last <= last:
+            raise ValueError("Projection years must lie within record 06's span, backward before forward")
+        if any(not entered_first <= year <= entered_last for year in supplied):
+            raise ValueError("Entered earnings must lie within the entered span set by records 06-08")
+        # Missing entered years are explicitly zero; this is canonical in .pia.
+        earnings = {year: supplied.get(year, Decimal("0.00")) for year in range(entered_first, entered_last + 1)} if supplied else {}
+        if any(len(f"{amount:.2f}") > 11 for amount in earnings.values()):
+            raise ValueError("Earnings exceed the source's eleven-column field")
+        object.__setattr__(self, "earnings", earnings)
+
+    @property
+    def entered_years(self) -> tuple[int, int]:
+        """EarnProject's span: the years rows 22-29 and record 20 index from."""
+        first, last = self.earnings_years
+        return (self.backward_projection.year if self.backward_projection else first,
+                self.forward_projection.year if self.forward_projection else last)
+
 
 def dumps(case: Case) -> str:
-    """Serialize one case. Every record ends in a newline, including the last."""
+    """Serialize one case. Every record ends in a newline, including the last.
+
+    Record layouts follow SSA's own writer (piadata/piawrite.cpp and
+    piawriteAny.cpp), including ``032000000`` for a survivor, whose worker
+    entitlement SSA writes as zeros and never reads.
+    """
     records = [f"01{case.ssn}{int(case.sex == 'female')}{_date_wire(case.birth_date)}"]
     if case.death_date:
         records.append("02" + _date_wire(case.death_date))
-    records.append(f"03{int(case.benefit_type)}" + (case.entitlement.wire() if case.entitlement else ""))
+    records.append(f"03{int(case.benefit_type)}" + (case.entitlement.wire() if case.entitlement else "000000"))
     if case.benefit_date:
         records.append("04" + case.benefit_date.wire())
-    first, last = min(case.earnings), max(case.earnings)
+    first, last = case.earnings_years
     records.append(f"06{first:04d}{last:04d}")
+    if case.backward_projection:
+        records.append("07" + case.backward_projection.wire())
+    if case.forward_projection:
+        records.append("08" + case.forward_projection.wire())
     for index, period in enumerate(case.disability):
         row = f"{9 + index:02d}" + _date_wire(period.onset) + period.entitlement.wire() + period.waiting.wire()
         if period.cessation:
@@ -191,8 +309,10 @@ def dumps(case: Case) -> str:
         records.append(row)
     if case.name:
         records.append("16" + case.name)
-    for index, start in enumerate(range(first, last + 1, 10)):
-        records.append(f"{22 + index:02d}" + "".join(f"{case.earnings[year]:11.2f}" for year in range(start, min(start + 10, last + 1))))
+    if case.earnings:
+        entered_first, entered_last = case.entered_years
+        for index, start in enumerate(range(entered_first, entered_last + 1, 10)):
+            records.append(f"{22 + index:02d}" + "".join(f"{case.earnings[year]:11.2f}" for year in range(start, min(start + 10, entered_last + 1))))
     for index, member in enumerate(case.family):
         records.append(f"{69 + index:02d}{member.bic}" + _date_wire(member.birth_date) + member.entitlement.wire() + (_date_wire(member.onset) if member.onset else ""))
     records.extend(case.extra_records)
@@ -203,8 +323,9 @@ def dumps(case: Case) -> str:
 def loads(text: str) -> Case:
     """Parse one case in the typed subset; preserve other records verbatim.
 
-    Unsupported projection records fail explicitly rather than silently changing
-    which years an earnings row represents. Multi-case files use loads_many.
+    Records that SSA would read but skip, such as cessation fields on a
+    current disability period, fail rather than vanish. Multi-case files use
+    loads_many.
     """
     lines = text.splitlines()
     if not lines or not lines[0].startswith("01") or any(not line for line in lines):
@@ -222,27 +343,41 @@ def loads(text: str) -> Case:
             raise ValueError("Typed adapter requires increasing record-number order")
         previous_number = number
         values[number] = line[2:]
-        if number not in {1, 2, 3, 4, 6, 9, 10, 16} and not 22 <= number <= 29 and not 69 <= number <= 83:
+        if number not in TYPED_RECORDS:
             extra.append(line)
     try:
         identity, benefit, years = values[1], values[3], values[6]
-        if len(identity) != 18 or identity[9] not in "01" or len(years) != 8:
+        if len(identity) != 18 or identity[9] not in "01" or not re.fullmatch(r"[0-9]{8}", years):
             raise ValueError("Malformed identity/years record")
         kind = BenefitType(int(benefit[0]))
+        if kind == BenefitType.SURVIVOR:
+            if benefit != "2000000":
+                raise ValueError("A survivor's record 03 must be 2000000; SSA ignores the entitlement field")
+            entitlement = None
+        else:
+            if len(benefit) != 7:
+                raise ValueError("Record 03 must be a benefit type and MMYYYY entitlement")
+            entitlement = Month.parse(benefit[1:])
         first, last = int(years[:4]), int(years[4:])
+        backward = Projection.parse(values[7]) if 7 in values else None
+        forward = Projection.parse(values[8]) if 8 in values else None
+        entered_first = backward.year if backward else first
+        entered_last = forward.year if forward else last
         if 10 in values and 9 not in values:
             raise ValueError("Record 10 requires record 09")
-        expected_rows = set(range(22, 22 + (last - first) // 10 + 1))
-        if {number for number in values if 22 <= number <= 29} != expected_rows:
-            raise ValueError("Earnings rows do not match the declared year span")
+        present_rows = {number for number in values if 22 <= number <= 29}
+        expected_rows = set(range(22, 22 + max(0, entered_last - entered_first) // 10 + 1))
+        if present_rows and present_rows != expected_rows:
+            raise ValueError("Earnings rows do not match the entered year span")
         earnings = {}
-        for index, start in enumerate(range(first, last + 1, 10)):
-            row = values[22 + index]
-            count = min(10, last - start + 1)
-            if len(row) != count * 11:
-                raise ValueError("Earnings row has the wrong fixed width")
-            for offset in range(count):
-                earnings[start + offset] = money(row[offset * 11:(offset + 1) * 11].strip())
+        if present_rows:
+            for index, start in enumerate(range(entered_first, entered_last + 1, 10)):
+                row = values[22 + index]
+                count = min(10, entered_last - start + 1)
+                if len(row) != count * 11:
+                    raise ValueError("Earnings row has the wrong fixed width")
+                for offset in range(count):
+                    earnings[start + offset] = money(row[offset * 11:(offset + 1) * 11].strip())
         periods = []
         for number in (9, 10):
             if number not in values:
@@ -261,7 +396,7 @@ def loads(text: str) -> Case:
             if len(row) != (24 if row.startswith("W") else 16):
                 raise ValueError("Family record has the wrong fixed width")
             family.append(FamilyMember(row[:2], _parse_date(row[2:10]), Month.parse(row[10:16]), _parse_date(row[16:24]) if row.startswith("W") else None))
-        return Case(identity[:9], _parse_date(identity[10:]), "female" if identity[9] == "1" else "male", kind, None if kind == BenefitType.SURVIVOR else Month.parse(benefit[1:7]), earnings, Month.parse(values[4]) if 4 in values else None, _parse_date(values[2]) if 2 in values else None, tuple(periods), tuple(family), values.get(16, ""), tuple(extra))
+        return Case(identity[:9], _parse_date(identity[10:]), "female" if identity[9] == "1" else "male", kind, entitlement, earnings, Month.parse(values[4]) if 4 in values else None, _parse_date(values[2]) if 2 in values else None, tuple(periods), tuple(family), values.get(16, ""), tuple(extra), (first, last), backward, forward)
     except (KeyError, IndexError) as error:
         raise ValueError(f"Missing or incomplete required record: {error}") from error
 
@@ -281,10 +416,19 @@ def loads_many(text: str) -> list[Case]:
     return [loads("\n".join(group) + "\n") for group in groups]
 
 
+def _projection_dict(projection: Projection | None) -> dict | None:
+    if projection is None:
+        return None
+    return {"kind": projection.kind.name.lower(), "percent": str(projection.percent), "year": projection.year}
+
+
 def to_dict(case: Case) -> dict:
     return {
         "ssn": case.ssn, "birth_date": case.birth_date.isoformat(), "sex": case.sex,
         "benefit_type": case.benefit_type.name.lower(), "entitlement": case.entitlement.iso() if case.entitlement else None,
+        "earnings_years": list(case.earnings_years),
+        "backward_projection": _projection_dict(case.backward_projection),
+        "forward_projection": _projection_dict(case.forward_projection),
         "earnings": {str(year): str(amount) for year, amount in case.earnings.items()},
         "benefit_date": case.benefit_date.iso() if case.benefit_date else None,
         "death_date": case.death_date.isoformat() if case.death_date else None,
@@ -294,22 +438,84 @@ def to_dict(case: Case) -> dict:
     }
 
 
+_CASE_KEYS = {"ssn", "birth_date", "sex", "benefit_type", "entitlement", "earnings_years", "backward_projection",
+              "forward_projection", "earnings", "benefit_date", "death_date", "disability", "family", "name",
+              "extra_records"}
+_CASE_REQUIRED = {"ssn", "birth_date", "sex", "benefit_type", "earnings"}
+_DISABILITY_KEYS = {"onset", "entitlement", "waiting", "cessation", "cessation_pia", "cessation_mfb"}
+_FAMILY_KEYS = {"bic", "birth_date", "entitlement", "onset"}
+_PROJECTION_KEYS = {"kind", "percent", "year"}
+
+
+def _check_keys(value: object, allowed: set[str], required: set[str], where: str) -> dict:
+    """Reject misspelled or missing keys, which would otherwise default silently."""
+    if not isinstance(value, dict):
+        raise ValueError(f"{where} must be a JSON object")
+    unknown = set(value) - allowed
+    if unknown:
+        raise ValueError(f"Unknown {where} key(s): {', '.join(sorted(map(str, unknown)))}")
+    missing = required - set(value)
+    if missing:
+        raise ValueError(f"Missing {where} key(s): {', '.join(sorted(missing))}")
+    return value
+
+
+def _projection_from_dict(value: dict | None, where: str) -> Projection | None:
+    if value is None:
+        return None
+    value = _check_keys(value, _PROJECTION_KEYS, _PROJECTION_KEYS, where)
+    return Projection(ProjectionType[str(value["kind"]).upper()], _percent(value["percent"]), value["year"])
+
+
 def from_dict(value: dict) -> Case:
-    return Case(
-        value["ssn"], date.fromisoformat(value["birth_date"]), value["sex"], BenefitType[value["benefit_type"].upper()],
-        Month.from_iso(value["entitlement"]) if value.get("entitlement") else None,
-        {int(year): money(amount) for year, amount in value["earnings"].items()},
-        Month.from_iso(value["benefit_date"]) if value.get("benefit_date") else None,
-        date.fromisoformat(value["death_date"]) if value.get("death_date") else None,
-        tuple(DisabilityPeriod(date.fromisoformat(p["onset"]), Month.from_iso(p["entitlement"]), Month.from_iso(p["waiting"]), Month.from_iso(p["cessation"]) if p.get("cessation") else None, money(p.get("cessation_pia", 0)), money(p.get("cessation_mfb", 0))) for p in value.get("disability", [])),
-        tuple(FamilyMember(m["bic"], date.fromisoformat(m["birth_date"]), Month.from_iso(m["entitlement"]), date.fromisoformat(m["onset"]) if m.get("onset") else None) for m in value.get("family", [])),
-        value.get("name", ""), tuple(value.get("extra_records", [])),
-    )
+    """Build a Case from to_dict's JSON form; unknown or missing keys fail."""
+    value = _check_keys(value, _CASE_KEYS, _CASE_REQUIRED, "case")
+    try:
+        disability = [_check_keys(p, _DISABILITY_KEYS, {"onset", "entitlement", "waiting"}, "disability period")
+                      for p in value.get("disability") or []]
+        family = [_check_keys(m, _FAMILY_KEYS, {"bic", "birth_date", "entitlement"}, "family member")
+                  for m in value.get("family") or []]
+        if not isinstance(value["earnings"], dict):
+            raise ValueError("earnings must be a JSON object of year: amount")
+        years = value.get("earnings_years")
+        return Case(
+            value["ssn"], date.fromisoformat(value["birth_date"]), value["sex"], BenefitType[str(value["benefit_type"]).upper()],
+            Month.from_iso(value["entitlement"]) if value.get("entitlement") else None,
+            {int(year): money(amount) for year, amount in value["earnings"].items()},
+            Month.from_iso(value["benefit_date"]) if value.get("benefit_date") else None,
+            date.fromisoformat(value["death_date"]) if value.get("death_date") else None,
+            tuple(DisabilityPeriod(date.fromisoformat(p["onset"]), Month.from_iso(p["entitlement"]), Month.from_iso(p["waiting"]), Month.from_iso(p["cessation"]) if p.get("cessation") else None, money(p.get("cessation_pia", 0)), money(p.get("cessation_mfb", 0))) for p in disability),
+            tuple(FamilyMember(m["bic"], date.fromisoformat(m["birth_date"]), Month.from_iso(m["entitlement"]), date.fromisoformat(m["onset"]) if m.get("onset") else None) for m in family),
+            value.get("name", ""), tuple(value.get("extra_records") or ()),
+            tuple(years) if years is not None else None,
+            _projection_from_dict(value.get("backward_projection"), "backward_projection"),
+            _projection_from_dict(value.get("forward_projection"), "forward_projection"),
+        )
+    except (KeyError, TypeError, AttributeError) as error:
+        raise ValueError(f"Invalid typed case field: {error!r}") from error
+
+
+def expected_beneficiaries(case: Case) -> list[dict]:
+    """The benefit rows savecase() writes for this case, in order.
+
+    anypiabdoc.cpp:283-329 writes one worker row unless the case is a survivor
+    family, then one row per family record in input order. Every row carries
+    the worker's SSN; family rows carry the member's birth date and BIC.
+    """
+    rows = []
+    if case.benefit_type != BenefitType.SURVIVOR:
+        rows.append({"role": "worker", "ssn": case.ssn, "birth_date": case.birth_date.isoformat(), "bic": "A "})
+    rows.extend({"role": "family", "ssn": case.ssn, "birth_date": member.birth_date.isoformat(), "bic": member.bic}
+                for member in case.family)
+    return rows
 
 
 _OUTPUT_HEAD = re.compile(r"^(\d{3}-\d{2}-\d{4}) (\d{2}/\d{2}/\d{4})")
 _PRIMARY_TAIL = re.compile(r"^\s*(\d+) and\s*(\d+) months?\s+(.) ([TF])$")
 _FAMILY_TAIL = re.compile(r"^ (.) (.{2}) ([TF])$")
+# The only non-row line savecase() writes to the output file
+# (vendor/anypiab/anypiabdoc.cpp:331-336). Errors go to stderr instead.
+KNOWN_OUTPUT_MESSAGES = ("Need annual pre-1951 earnings in prior case",)
 
 
 def parse_output(text: str) -> dict:
@@ -318,14 +524,25 @@ def parse_output(text: str) -> dict:
     PIA/MFB/full/rounded amounts have width eight. Fixed-width parsing also
     handles adjacent amounts without whitespace. Granular insured-status
     results are absent from SSA's output and explicitly remain None.
+
+    Every line must be a benefit row or a known message that directly follows
+    a row. Anything else (a truncated or malformed row, a blank line, an
+    unfinished last line) raises ValueError instead of becoming a message.
     """
+    if text and not text.endswith("\n"):
+        raise ValueError("Calculator output ends mid-line")
     benefits, messages = [], []
-    for line in text.splitlines():
+    previous_was_row = False
+    for number, line in enumerate(text.splitlines(), 1):
+        if line in KNOWN_OUTPUT_MESSAGES:
+            if not previous_was_row:
+                raise ValueError(f"Output line {number}: message {line!r} does not follow a benefit row")
+            messages.append(line)
+            previous_was_row = False
+            continue
         head = _OUTPUT_HEAD.match(line)
         if not head:
-            if line:
-                messages.append(line)
-            continue
+            raise ValueError(f"Output line {number} is neither a benefit row nor a known calculator message: {line!r}")
         offset = head.end()
         try:
             pia, mfb, amount = [money(line[offset + n * 8:offset + (n + 1) * 8].strip()) for n in range(3)]
@@ -341,6 +558,7 @@ def parse_output(text: str) -> dict:
                 row = {"role": "family", "bic": family[2], "full_benefit": str(amount), "benefit": str(rounded), "method": family[1], "insured": family[3] == "T"}
             row.update({"ssn": head[1].replace("-", ""), "birth_date": _parse_date(head[2].replace("/", "")).isoformat(), "primary_insurance_amount": str(pia), "maximum_family_benefit": str(mfb)})
             benefits.append(row)
+            previous_was_row = True
         except Exception as error:
             raise ValueError(f"Could not parse calculator row {line!r}: {error}") from error
     amounts = {(row["primary_insurance_amount"], row["maximum_family_benefit"]) for row in benefits}
@@ -355,6 +573,25 @@ def parse_output(text: str) -> dict:
     return {"primary_insurance_amount": pia, "maximum_family_benefit": mfb, "benefits": benefits,
             "insured_status": {"combined": next(iter(insurance)) if len(insurance) == 1 else None,
                                "fully": None, "currently": None, "disability": None}, "messages": messages}
+
+
+def check_beneficiaries(parsed: dict, expected: list[dict]) -> list[str]:
+    """Problems that make one case's parsed output incomplete or inconsistent.
+
+    Compares the rows' role, SSN, birth date and BIC, in order, with the
+    expected beneficiaries, and requires one PIA/MFB pair across the rows.
+    """
+    keys = ("role", "ssn", "birth_date", "bic")
+    observed = [{key: row[key] for key in keys} for row in parsed["benefits"]]
+    problems = []
+    if observed != expected:
+        missing = [row for row in expected if row not in observed]
+        unexpected = [row for row in observed if row not in expected]
+        problems.append(f"Benefit rows do not match the input's beneficiaries: expected {expected}, "
+                        f"got {observed}; missing {missing}; unexpected {unexpected}")
+    if parsed["benefits"] and parsed["primary_insurance_amount"] is None:
+        problems.append("Benefit rows disagree on the worker's PIA or MFB")
+    return problems
 
 
 def generate_cases(count: int, seed: int = 0) -> Iterable[Case]:

@@ -17,11 +17,22 @@ both configurations by isolating one case per process.
 
 Normal return code is 0; 1 stops processing (for example an input-open error); 2
 means the program caught a case read/calculation error. These are not signal
-codes. The runner counts 1, 2, or a normal empty output as **refused**, a nonstandard
-exit/signal/timeout or undecodable numeric output as **crashed**, and a decoded
-benefit result as **ran**. An uninsured `F` result is still a run. This classification
-is our runner's convention, not SSA's terminology. Full stdout, stderr and output
-are retained in JSON and per-case work directories.
+codes. Our runner, not SSA, assigns four statuses:
+
+| Status | When |
+| --- | --- |
+| **ran** | Exit 0, and the benefit rows match the input's beneficiaries exactly |
+| **refused** | Exit 1 or 2, or exit 0 with no benefit row |
+| **inconsistent** | Exit 0 with rows that differ from the input's beneficiaries: a row missing, extra or out of order, a different role, BIC, birth date or SSN, or rows that disagree on the worker's PIA or MFB |
+| **crashed** | Any other exit, a signal, a timeout, or an output line the parser cannot read |
+
+The input's beneficiaries are the rows `savecase()` writes for it
+(`vendor/anypiab/anypiabdoc.cpp:283–329`): one worker row unless the case is a
+survivor family, then one row per family record, in input order.
+`cases.expected_beneficiaries` derives them from a typed case. An uninsured `F`
+result still counts as ran. `run_cases.py` exits nonzero when any case crashed or
+came back inconsistent. JSON results and per-case work directories keep the full
+stdout, stderr and output.
 
 ## Records
 
@@ -41,19 +52,23 @@ number**, inclusive. The adapter supports the following records as typed fields.
 | --- | --- | --- |
 | 01 | 1–9 synthetic SSN identifier, 10 sex (`0` male, `1` female), 11–18 birth `MMDDYYYY` | `piaread.cpp:316–325`; `include/Sex.h:16–19` |
 | 02 | 1–8 worker death `MMDDYYYY`; legacy six-column death months exist but the adapter uses full dates | `piaread.cpp:345–362` |
-| 03 | 1 benefit type (`1` retired worker, `2` survivor family, `3` disabled worker); 2–7 entitlement `MMYYYY` for a living worker | `piaread.cpp:375–385`; `include/WorkerDataGeneral.h:47–53` |
+| 03 | 1 benefit type (`1` retired worker, `2` survivor family, `3` disabled worker); 2–7 entitlement `MMYYYY` for a living worker. SSA's reader skips 2–7 for a survivor and its writer puts `000000` there, so the adapter writes and requires `2000000` | `piaread.cpp:375–385`; `piawrite.cpp:112–119`; `include/WorkerDataGeneral.h:47–53` |
 | 04 | 1–6 month for which benefits are calculated (`MMYYYY`). Sets recalculation flag. Required for survivors. Otherwise omission uses initial entitlement month | `piaread.cpp:370–402` |
-| 06 | 1–4 first earnings year, 5–8 last earnings year | `piaread.cpp:419–427` |
+| 06 | 1–4 first earnings year, 5–8 last earnings year (`Case.earnings_years`) | `piaread.cpp:419–427` |
+| 07, 08 | Backward (07) and forward (08) earnings projection: 1 type (`1` average-wage, `2` constant percent), 2–7 percent in `%6.2f` form, 8–11 the first (07) or last (08) year of entered earnings. For SSA's type `0`, no projection, the adapter omits the record, as SSA's writer does (`Case.backward_projection`, `Case.forward_projection`) | `piadata/piareadAny.cpp:111–150`; `piadata/piawriteAny.cpp:58–81`; `include/EarnProject.h:37–41` |
 | 09, 10 | Most recent/second-most-recent disability period: 1–8 onset `MMDDYYYY`, 9–14 disability entitlement `MMYYYY`, 15–20 first waiting-period month `MMYYYY`; prior periods also have 21–26 cessation `MMYYYY`, 27–36 PIA at cessation, 37–46 MFB at cessation | `piadata/DisabPeriod.cpp:171–257`; `piaread.cpp:454–529` |
 | 16 | Worker name, rest of line; use ASCII | `piaread.cpp:636–639` |
-| 22–29 | Up to ten earnings amounts per row, each right-aligned in 11 columns, two decimal places. First year is record 06's first year + `10 × (record−22)` when projection records are absent | `piadata/piareadAny.cpp:183–197`; `piadata/piawriteAny.cpp:150–158` |
+| 22–29 | Up to ten earnings amounts per row, each right-aligned in 11 columns, two decimal places. Rows cover the entered span: from record 07's year (else record 06's first year) to record 08's year (else record 06's last year). A row's first year is the span's first year + `10 × (record−22)`. A case may have no rows; SSA's writer omits them when no year has the entered earnings type (`anyEntered()`) | `piadata/piareadAny.cpp:183–197`; `piadata/piawriteAny.cpp:130–158` |
 | 69–83 | Up to fifteen consecutive family members. 1–2 BIC, 3–10 birth `MMDDYYYY`, 11–16 entitlement `MMYYYY`, and only for BIC `W`, 17–24 onset `MMDDYYYY` | `piaread.cpp:539–561` |
 
 Survivor cases ignore a worker entitlement in record 03; family-member entitlement
 dates govern. The adapter therefore represents worker entitlement as `None` for
-survivors and emits just `032`. For current disabled workers record 09 has only
-the first twenty payload columns. Prior disability periods include cessation and
-amounts. Record 10 is the older period, not an arbitrary second event.
+survivors and writes `032000000`, as SSA's writer and sample files do. For current
+disabled workers record 09 has only the first twenty payload columns: SSA's reader
+skips the cessation month, PIA and MFB when the benefit type is disability
+(`piaread.cpp:480–489`), so the adapter rejects them there. Prior disability periods
+include cessation and amounts. Record 10 is the older period, not an arbitrary
+second event.
 
 The family BIC has **two characters**, often a trailing space. `B ` is aged spouse,
 `B2` spouse caring for a child, `B6` divorced aged spouse, `C1` etc. child, `D ` aged
@@ -62,14 +77,16 @@ widow(er), `D6` divorced aged widow(er), `E ` surviving parent caring for a chil
 `piadata/Bic.cpp:13–27` and `:85–145`. The data format does not encode a family member's sex.
 It must not be invented from the worker's sex or BIC.
 
-The full vendor format also supports these records, exposed as opaque
-`Case.extra_records` except where noted. Their payloads are read in
-`piadata/piaread.cpp` and `piadata/piareadAny.cpp`.
+The full vendor format also supports these records. The adapter passes them
+through verbatim as `Case.extra_records`: records 05, 11–15, 17–21, 30–68 and
+84–97. SSA reads their payloads in `piadata/piaread.cpp` and
+`piadata/piareadAny.cpp`; the adapter checks only that each has a two-digit type,
+appears once and has no newline. Record 20 indexes its digits from the entered span's
+first year, like rows 22–29.
 
 | Record(s) | Meaning |
 | --- | --- |
 | 05 | Social Security Statement month and planned retirement age; Statement cases are outside this adapter |
-| 07, 08 | Backward/forward earnings projections: type (1), percent (6), entered-span first/last year (4). These change earnings-row year offsets, so the typed adapter rejects them; use `run_raw` with a full `.pia` fixture |
 | 11 | Military service periods |
 | 12 | Worker noncovered pension (10 columns), optionally starting month (6) |
 | 13–15 | One-column totalization, statutory blindness, deemed-insured flags |
@@ -91,14 +108,19 @@ The full vendor format also supports these records, exposed as opaque
 The Python API does **not** claim to validate all statutory eligibility or all
 opaque payloads. It validates the structural typed subset and delegates SSA data
 checks to the program. It accepts exact-cent, nonnegative earnings and fills
-missing interior years with zero. Histories are at most 80 years within 1937–2100;
+missing entered years with zero. Histories are at most 80 years within 1937–2100;
 the calculator can impose tighter limits for a particular case. It fails on
-duplicate records, incomplete typed fields, unsupported projection semantics,
-out-of-order records, surplus earnings rows, and nonconsecutive family rows rather
-than silently dropping values. The typed adapter requires increasing record-number
-order: record 03 after record 04 would reset the vendor's calculation month. The legacy
-format supports additional partial disability/date encodings which are outside
-this intentionally explicit adapter.
+duplicate records, incomplete typed fields, projection years outside record 06's
+span, a projection percent not in `%6.2f` form, entered earnings outside the
+entered span, out-of-order records, surplus earnings rows, nonconsecutive family
+rows, cessation fields on a current disability period, and a survivor record 03
+other than `2000000`. The typed adapter requires increasing record-number order: record 03
+after record 04 would reset the vendor's calculation month. The legacy format
+supports additional partial disability/date encodings, which the adapter rejects.
+
+`from_dict` rejects unknown keys at every level (case, disability period, family
+member, projection) and missing required keys, so a misspelled optional key such
+as `benefit_data` fails instead of leaving `benefit_date` at its default.
 
 ## Output
 
@@ -113,9 +135,13 @@ whitespace. Source: `vendor/anypiab/anypiabdoc.cpp:283–328`.
 | Family | Worker PIA, worker MFB, full auxiliary/survivor benefit, rounded auxiliary/survivor benefit; space; one-character method; space; two-character BIC; space; combined insurance `T`/`F` |
 
 The primary row does not output a BIC; the adapter labels it `A ` based on its
-worker role. No AME/AIME columns are enabled in this build. Non-row lines such as
-`Need annual pre-1951 earnings in prior case` are messages. Statement output has a
-different layout and is outside `parse_output`'s supported domain.
+worker role. No AME/AIME columns are enabled in this build. The only other line
+`savecase()` writes is `Need annual pre-1951 earnings in prior case`, after a case's
+rows (`anypiabdoc.cpp:331–336`); errors go to stderr. `parse_output` keeps that line
+as a message and raises `ValueError` on any other line, including a row with a
+truncated SSN, a blank line, a message before any row and an unfinished last line.
+Statement output has a different layout and is outside `parse_output`'s supported
+domain.
 
 The final insurance flag is a combined condition constructed in
 `anypiabdoc.cpp:258–267`: some fully/totalization status codes set `F`, and a
@@ -131,9 +157,18 @@ repeat the same worker insurance flag. See `COVERAGE.md` for calculation coverag
 `cases.py` is standard library only. Public types are `Case`, `Month`,
 `DisabilityPeriod`, `FamilyMember`, and `BenefitType`. `dumps`/`loads` operate on a
 single `.pia` case; `dumps_many`/`loads_many` operate on a concatenated batch.
-`to_dict`/`from_dict` use ISO dates/months and exact decimal strings, and
-`parse_output` returns a dictionary with PIA, MFB, benefit rows, insurance and
-messages. `run_cases.run_case` and `run_raw` add process diagnostics.
+`to_dict`/`from_dict` use ISO dates/months and exact decimal strings; their JSON
+adds `earnings_years`, `backward_projection` and `forward_projection` to the case
+fields. `parse_output` returns a dictionary with PIA, MFB, benefit rows, insurance
+and messages, and `check_beneficiaries` lists how parsed rows differ from
+`expected_beneficiaries`. `run_cases.run_case` and `run_raw` add process
+diagnostics and the status above; `run_raw` takes the expected rows as an argument
+and otherwise reads them from its input with `loads`.
+
+`tests/fixtures/typed-examples.json` holds a typed case for each of SSA's 31
+example inputs. The tests check that each encodes to SSA's record text byte for
+byte and decodes from it, that SSA returns the same output for both, and that
+SSA's detailed report prints each entered amount at its year.
 
 ```sh
 HYPOTHESIS_STORAGE_DIRECTORY=$PWD/anypia/work/hypothesis \

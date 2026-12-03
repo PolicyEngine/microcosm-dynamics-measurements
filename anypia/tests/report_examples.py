@@ -12,35 +12,29 @@ def main() -> None:
     embedded = json.loads((work / "examples/embedded-source-sample/comparison.json").read_text())
     summary = {
         "all_distinct_examples": 31,
-        "all_distinct_examples_ran": len(results) + 1,
         "guide_examples": 30,
-        "ran": len(results),
-        "refused": sum(result["returncode"] > 0 for result in results),
-        "crashed": sum(result["returncode"] < 0 for result in results),
+        "status": {status: sum(result["status"] == status for result in results)
+                   for status in ("ran", "refused", "inconsistent", "crashed")},
         "reproduced_all_documented_fields": sum(result["reproduced"] for result in results),
-        "matched_all_emitted_fields": sum(result["returncode"] == 0 and not result["different"] for result in results),
         "different": sum(bool(result["different"]) for result in results),
-        "missing_output_fields": sum(bool(result["missing_output_fields"]) for result in results),
+        "pinned_known_differences": sum(result["known_difference"] for result in results),
         "source_computation_year": 2025,
         "guide_computation_year": 2026,
         "embedded_source_example": embedded,
         "results": results,
     }
     (work / "example-results.json").write_text(json.dumps(summary, indent=2) + "\n")
-    table = ["| Guide sample | Result | Differences / unavailable fields |",
+    table = ["| Guide sample | Result | Differences |",
              "|---|---|---|"]
     for result in results:
-        if result["reproduced"]:
+        if result["status"] != "ran":
+            state = f"Calculator status {result['status']}"
+        elif result["reproduced"]:
             state = "All documented fields reproduced"
-        elif result["different"]:
-            state = "Documented output differs"
-        elif result["returncode"]:
-            state = f"Calculator exit {result['returncode']}"
         else:
-            state = "All emitted fields match; partial comparison"
+            state = "Documented output differs" + (" (pinned)" if result["known_difference"] else "")
         notes = [f"{field}: expected {amounts['expected']}, observed {amounts['actual']}"
                  for field, amounts in result["different"].items()]
-        notes.extend(f"not emitted: {field}" for field in result["missing_output_fields"])
         table.append(f"| {result['number']} (PDF p. {result['guide_pdf_page']}) | {state} | {'; '.join(notes) or '—'} |")
     (work / "example-results-table.md").write_text("\n".join(table) + "\n")
     print(json.dumps({key: value for key, value in summary.items() if key not in {"results", "embedded_source_example"}}, indent=2))

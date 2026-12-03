@@ -16,7 +16,10 @@ arithmetic is reachable from `AnypiabDoc::calculate`; `input only` means the
 program accepts an already determined fact or amount; `not computed` means
 the batch path does not implement/apply the rule. Absence findings below are
 explicitly identified as inferences from the complete path and symbol searches.
-Examples and generated-case execution are reported separately in PROGRESS.md.
+PROGRESS.md reports example and generated-case results. The repository README
+counts a rule as covered only when, in addition, our build reproduces every
+example SSA documents for it; [README.md](README.md#what-the-tests-establish)
+states how far the example results reach.
 
 Paths in the table are relative to `anypia/`. `D/` abbreviates
 `vendor/oactobjs32/piadata/`; `H/` abbreviates `vendor/oactobjs32/include/`;

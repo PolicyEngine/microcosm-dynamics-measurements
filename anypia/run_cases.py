@@ -11,18 +11,31 @@ import subprocess
 import sys
 
 try:
-    from .cases import Case, dumps, from_dict, generate_cases, parse_output, to_dict
+    from .cases import (Case, check_beneficiaries, dumps, expected_beneficiaries, from_dict,
+                        generate_cases, loads, parse_output, to_dict)
 except ImportError:
-    from cases import Case, dumps, from_dict, generate_cases, parse_output, to_dict
+    from cases import (Case, check_beneficiaries, dumps, expected_beneficiaries, from_dict,
+                       generate_cases, loads, parse_output, to_dict)
 
 
-def run_raw(text: str, binary: Path, workdir: Path, timeout: float = 60) -> dict:
+STATUSES = ("ran", "refused", "inconsistent", "crashed")
+
+
+def run_raw(text: str, binary: Path, workdir: Path, timeout: float = 60,
+            expected: list[dict] | None = None) -> dict:
     """Run one raw case in an isolated directory; never execute bundled binaries.
 
     The stem is deliberately short: the vendor reads stdin into char ernfil[80].
     Both the ONEBIGFILE and per-file source configurations accept one such stem.
     Logs and .pia/output files remain available to inspect after the run.
+
+    ``expected`` lists the benefit rows the case must produce (see
+    cases.expected_beneficiaries). When omitted it comes from reading ``text``
+    with the typed reader, so raw input outside the typed subset must supply
+    it. A result is ``ran`` only when the rows match it exactly.
     """
+    if expected is None:
+        expected = expected_beneficiaries(loads(text))
     binary = Path(binary).resolve()
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
@@ -59,10 +72,22 @@ def run_raw(text: str, binary: Path, workdir: Path, timeout: float = 60) -> dict
         crashed, message = True, f"Output parser error: {error}"
     # A normal process with no benefit output is refused, including the case
     # where SSA prints its error only on stderr. An uninsured T/F result is a
-    # successfully run case, not a refused case.
-    status = "crashed" if crashed else "refused" if returncode in (1, 2) or not result["benefits"] else "ran"
+    # successfully run case, not a refused case. Rows that do not match the
+    # input's beneficiaries (one missing, extra, reordered or relabelled) make
+    # the case inconsistent: a partial result is never reported as ran.
+    problems = check_beneficiaries(result, expected)
+    if crashed:
+        status = "crashed"
+    elif returncode in (1, 2) or not result["benefits"]:
+        status = "refused"
+    elif problems:
+        status = "inconsistent"
+    else:
+        status = "ran"
     result.update({"status": status, "returncode": returncode, "stdout": stdout,
-                   "stderr": stderr, "raw_output": raw_output})
+                   "stderr": stderr, "raw_output": raw_output, "expected_beneficiaries": expected})
+    if status == "inconsistent":
+        result["messages"].extend(problems)
     result["messages"].extend(line for line in stderr.splitlines() if line)
     result["messages"].extend(line for line in stdout.splitlines()
                               if line and not line.startswith("Reading benefit calculation data from "))
@@ -72,7 +97,7 @@ def run_raw(text: str, binary: Path, workdir: Path, timeout: float = 60) -> dict
 
 
 def run_case(case: Case, binary: Path, workdir: Path, timeout: float = 60) -> dict:
-    result = run_raw(dumps(case), binary, workdir, timeout)
+    result = run_raw(dumps(case), binary, workdir, timeout, expected_beneficiaries(case))
     result["inputs"] = to_dict(case)
     return result
 
@@ -110,11 +135,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.output:
             output.close()
     summary = {"seed": args.seed, "attempted": sum(counts.values()),
-               "ran": counts["ran"], "refused": counts["refused"], "crashed": counts["crashed"],
+               **{status: counts[status] for status in STATUSES},
                "by_kind": {kind: dict(count) for kind, count in kinds.items()}, "binary": str(args.binary.resolve())}
     (args.work_dir / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
     print(json.dumps(summary, sort_keys=True), file=sys.stderr)
-    return 1 if counts["crashed"] else 0
+    return 1 if counts["crashed"] or counts["inconsistent"] else 0
 
 
 if __name__ == "__main__":

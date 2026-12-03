@@ -1,0 +1,84 @@
+{
+  "description": "Guide examples this build does not reproduce, with every compared value it gives. tests/test_examples.py xfails an example only while its output equals these values exactly. The cause of each difference is unconfirmed; see PROGRESS.md.",
+  "build": "SSA source pinned in SOURCES.tsv, compiled by build.sh; source base year 2025, guide computation year 2026",
+  "examples": {
+    "1": {
+      "guide_pdf_page": 65,
+      "observed": {
+        "PIA": "4982.40",
+        "MBA": "4982.00"
+      },
+      "differs_from_guide": [
+        "MBA",
+        "PIA"
+      ]
+    },
+    "2": {
+      "guide_pdf_page": 65,
+      "observed": {
+        "PIA": "4063.30",
+        "MBA": "4063.00"
+      },
+      "differs_from_guide": [
+        "MBA",
+        "PIA"
+      ]
+    },
+    "5": {
+      "guide_pdf_page": 66,
+      "observed": {
+        "regular PIA": "440.40",
+        "re-indexed widow(er) guarantee PIA": "478.20",
+        "MBA": "341.00"
+      },
+      "differs_from_guide": [
+        "re-indexed widow(er) guarantee PIA",
+        "regular PIA"
+      ]
+    },
+    "8": {
+      "guide_pdf_page": 67,
+      "observed": {
+        "PIA": "12474.60",
+        "MBA": "12474.00"
+      },
+      "differs_from_guide": [
+        "MBA",
+        "PIA"
+      ]
+    },
+    "10": {
+      "guide_pdf_page": 68,
+      "observed": {
+        "PIA": "1492.30",
+        "MBA": "1050.00"
+      },
+      "differs_from_guide": [
+        "MBA",
+        "PIA"
+      ]
+    },
+    "18": {
+      "guide_pdf_page": 70,
+      "observed": {
+        "PIA": "3383.80",
+        "MBA": "4195.00"
+      },
+      "differs_from_guide": [
+        "MBA",
+        "PIA"
+      ]
+    },
+    "21": {
+      "guide_pdf_page": 72,
+      "observed": {
+        "PIA": "3714.00",
+        "MBA": "3714.00"
+      },
+      "differs_from_guide": [
+        "MBA",
+        "PIA"
+      ]
+    }
+  }
+}

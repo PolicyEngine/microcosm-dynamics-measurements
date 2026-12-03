@@ -6,11 +6,40 @@ Services**; see [LICENCE-NOTES.md](LICENCE-NOTES.md).
 
 [PROGRESS.md](PROGRESS.md) records the measured results and example differences.
 [COVERAGE.md](COVERAGE.md) maps source arithmetic to batch outputs, including
-rules the batch path does not apply. This archive's computation base year is
-2025, whereas the pinned guide/sample data use 2026. Successful execution does
-not certify all statutory rules or historical branches.
+rules the batch path does not apply. Successful execution does not certify all
+statutory rules or historical branches.
 
-Run from the assigned workspace's root on macOS:
+## What the tests establish
+
+The open-source dynamic microsimulation model will compare its Social Security
+benefit code with this build case by case, so the tests check what reaches SSA
+and what comes back. The typed adapter in `cases.py` encodes each of SSA's 31
+example inputs to SSA's own record text byte for byte, and SSA returns the same
+output for the typed case as for the raw text. The runner reports a case as `ran`
+only when SSA's output holds one row for each beneficiary in the input, in order.
+The adapter rejects cessation fields that SSA's reader would skip and misspelled
+JSON keys.
+
+The build reproduces every documented field in 23 of the guide's 30 examples.
+Samples 1, 2, 5, 8, 10, 18 and 21 differ from the guide. The tests pin the values
+this build gives for each and fail on any other output. We have not found the
+cause. The source's compiled base year and Trustees Report year, 2025, trail the
+guide's computation year, 2026. Changing only record 40's year to 2025 leaves the
+output of samples 1, 2, 5, 8 and 18 unchanged, but that field does not set the
+base year ([tests/fixtures/README.md](tests/fixtures/README.md)).
+
+The repository README counts a rule as covered when the calculator's source
+computes it and our build reproduces every example SSA documents for it.
+COVERAGE.md establishes the first condition only. We have not yet mapped its rows
+to the guide examples that exercise each rule, so these results do not yet meet
+the coverage standard for any rule. All seven differing examples set assumptions
+for benefit increases or average wages, as the reproduced sample 6 also does.
+They also exercise the re-indexed widow(er) guarantee (5), totalization (10),
+earnings projection (18 and 21) and a current disability benefit (21).
+
+## Running it
+
+Run from the repository root on macOS:
 
 ```sh
 ./anypia/fetch.sh
@@ -46,5 +75,5 @@ and HTML are decoded locally.
 SSA's sample data and guide amounts independently of observed runs. The codec
 and runner use Python's standard library. Tests additionally require pytest and
 Hypothesis, provided through the requested `uv run` invocation. See
-[FORMAT.md](FORMAT.md) for typed JSON inputs, fixed-width records, outputs, and
-unsupported projection records.
+[FORMAT.md](FORMAT.md) for typed JSON inputs, fixed-width records, outputs and
+the records the typed subset passes through unchanged.

@@ -1,45 +1,79 @@
-`guide-examples.json` contains the amounts transcribed by text extraction from
+`guide-examples.json` holds the amounts we transcribed by text extraction from
 SSA's *Social Security Benefit Calculator User's Guide*, PDF pages 65–75,
-Wayback snapshot `20260824100959`. Its examples explicitly use computation year
-2026. The extraction was checked to contain each sample number 1 through 30.
-Amounts are decimal strings, retained independently of the built calculator's
-results.
+Wayback snapshot `20260824100959`. The guide computes its examples at
+computation year 2026. We checked that the extraction contains each sample
+number 1 through 30. Amounts stay decimal strings, independent of the built
+calculator's results.
 
 `batch-examples.pia` is the data-only `anypiab.pia` member of the pinned
-`anypiabz.zip` download recorded in `../../SOURCES.tsv`. It contains exactly the
-same 30 numbered examples. Its record 40 assumption years are 2026. The shipped
-executable was neither extracted nor run. This small fixture copy is retained so
-the numeric checks remain reviewable without the ignored vendor directory.
+`anypiabz.zip` download recorded in `../../SOURCES.tsv`, with LF line endings. It
+holds the same 30 numbered examples, and their record 40 assumption years read
+2026. We neither extracted nor ran the shipped executable. This small fixture
+copy keeps the numeric checks reviewable without the ignored vendor directory.
 
-The pinned calculator source instead declares `BaseYearNonFile::YEAR = 2025`
-and `TR_YEAR = 2025`. Tests retain the documented 2026 outputs. They record all
-actual comparisons under `../../work/examples/`; mismatches on inputs declaring
-2026 assumptions are marked as expected failures with the actual differences,
-not replaced by new golden results. This version difference is evidence for a
-possible cause, not proof that a specific numerical discrepancy has that cause.
+`typed-examples.json` holds a typed case, in `cases.to_dict` form, for each of
+the 31 example inputs: `guide-1` to `guide-30` and `embedded-source-sample`. We
+wrote it once from the record text, and the tests read it as committed.
+`../test_typed_examples.py` checks it four ways that don't depend on each other:
+
+- `cases.dumps` of each typed case reproduces SSA's record text byte for byte,
+  and `cases.loads` of that text gives the typed case. The only normalization is
+  LF line endings, with a newline after the last record.
+- SSA's output for the typed case and for the raw text agree byte for byte, and
+  so do their detailed reports apart from the run date.
+- SSA's detailed report must print each entered amount after 1950 at its year,
+  or a lower amount of at least $3,600 when the amount exceeds that year's
+  taxable maximum. The suite compares 432 years; 429 print exactly the entered
+  amount, and the other three print that year's maximum (1963 $4,800, 1968
+  $7,800, 2012 $110,100).
+- Dates, beneficiaries and earnings by year that the guide states for 14 samples
+  match the typed cases.
+
+`known-differences.json` lists the guide examples this build does not reproduce:
+samples 1, 2, 5, 8, 10, 18 and 21. For each, it pins every value the test
+compares, including values that match the guide. `test_documented_example`
+passes when an example gives the guide's values, xfails only when the output
+equals that example's pinned values exactly, and fails on any other output. If a
+listed example starts to match the guide, the test passes and warns that the
+entry has gone stale.
+
+The pinned calculator source declares `BaseYearNonFile::YEAR = 2025` and
+`TR_YEAR = 2025` (`vendor/oactobjs32/include/BaseYearNonFile.h:30,36`), while
+the guide computes its examples at 2026. We have not established that this gap
+causes any of the seven differences. Changing only record 40's first field from
+2026 to 2025 leaves SSA's output unchanged for samples 1, 2, 5, 8 and 18;
+samples 10 and 21 change and still differ from the guide. That field positions
+the user-entered assumption series in records 41–44, 56–59 and 61–68
+(`piadata/piaread.cpp:646–661`, `:703–719`, `:771–809`), which only samples 10
+and 21 carry. It does not set the compiled base year, so this change cannot
+confirm or rule out the base year as a cause.
 
 SSA's source also embeds a different “Sample 1” in `AnypiaTestDoc`, without
 documented expected amounts. It is a separate source example, not a duplicate of
-the guide's sample 1, and is reported separately from the 30 numeric baselines.
+the guide's sample 1, and we report it apart from the 30 numeric baselines.
 `embedded-source-sample.pia` translates the exact assignments at
 `vendor/anypiab/anypiatestdoc.cpp:133–157` into records. In particular the source
 calls `setFirstYear(2004)` after initially calling it with 1962, so only 2004
-is a maximum-earnings input year and earlier years are projected backward
+is a maximum-earnings input year and SSA projects earlier years backward
 with average wage increases. The source sets pre-1978 total and post-1950
 quarters to 64; record 95 preserves both values. Record 40 uses 2025, the
-source's computation year. This is a translation read from code, not a
-reconstruction of the unrelated guide sample.
-When `work/build/anypiatest` exists, the test runs the native `AnypiaTestDoc`
-entry point; the translated input is a fallback for builds that produce only
-`anypiab`. The execution route is recorded in the comparison JSON.
+source's computation year. We read this translation from code; it does not
+reconstruct the unrelated guide sample. `test_embedded_source_example` runs the
+native `AnypiaTestDoc` entry point in `work/build/anypiatest` and the translated
+records through `anypiab`, and requires byte-identical output.
 
 For the five post-1973 widow examples, a family output row with method `W`
 exposes the selected reindexed PIA in its `fullBenefit` column: source
 `piadata/piacal.cpp:205–214` assigns `widowMethod.piaEnt * benefitFactor`, and
-`piadata/piaparms.cpp:1198–1240` sets that factor to 1.0 for these dates. This
-mapping is read from code. The ordinary wage-indexed PIA in guide sample 22
-is absent from the enabled one-page report; its selected childcare PIA and
-monthly benefit are compared, with that remaining field explicitly marked
-unavailable.
+`piadata/piaparms.cpp:1198–1240` sets that factor to 1.0 for these dates. We
+read this mapping from code.
+
+In sample 22 the child-care method sets the PIA, so SSA's detailed report stars
+that PIA and lists every other applicable method's PIA except the ordinary
+wage-indexed one (`piaout/OnePage.cpp:145–184`). The test compares the guide's
+regular PIA, $1,468.00, with the report's `Wage-Indexed Formula Non-Freeze (1977
+Act) PIA` line, which prints $1,468.00. Taking that line for the guide's regular
+PIA is our reading. With it, sample 22 reproduces all three of the guide's
+fields.
 
 Calculator source credit: Social Security Administration, Actuarial Services.
