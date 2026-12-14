@@ -44,6 +44,10 @@ def run_raw(text: str, binary: Path, workdir: Path, timeout: float = 60,
     with the typed reader, so raw input outside the typed subset must supply
     it. A result is ``ran`` only when the rows match it exactly.
     """
+    # PiaRead::read checks EOF immediately after getline (piaread.cpp:83-85).
+    # An unterminated record would be discarded even on a successful exit.
+    if text and not text.endswith("\n"):
+        raise ValueError("The final record must end with a line feed (LF)")
     if expected is None:
         expected = expected_beneficiaries(loads(text))
     binary = Path(binary).resolve()
@@ -125,6 +129,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"Source-built binary does not exist: {args.binary}")
     if args.count < 0 or args.timeout <= 0:
         parser.error("Count must be nonnegative and timeout positive")
+    summary_path = args.work_dir / "summary.json"
+    summary_path.unlink(missing_ok=True)
     if args.input:
         cases = [from_dict(json.loads(line, object_pairs_hook=_unique_object))
                  for line in args.input.read_text().splitlines() if line.strip()]
@@ -147,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
     summary = {"seed": args.seed, "attempted": sum(counts.values()),
                **{status: counts[status] for status in STATUSES},
                "by_kind": {kind: dict(count) for kind, count in kinds.items()}, "binary": str(args.binary.resolve())}
-    (args.work_dir / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
+    summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
     print(json.dumps(summary, sort_keys=True), file=sys.stderr)
     return 1 if counts["crashed"] or counts["inconsistent"] else 0
 

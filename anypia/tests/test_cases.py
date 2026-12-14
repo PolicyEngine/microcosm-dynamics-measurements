@@ -115,8 +115,8 @@ def test_malformed_records_fail(mutation):
 
 
 def test_output_worker_and_spaced_bic_are_parsed_without_losing_cents():
-    primary = "001-23-4567 01/02/1950" + f"{Decimal('1234.50'):8.2f}{Decimal('1851.70'):8.2f}{Decimal('930'):8.2f}" + "  62 and  1 month  A T"
-    member = "001-23-4567 02/03/1950" + f"{Decimal('1234.50'):8.2f}{Decimal('1851.70'):8.2f}{Decimal('617.20'):8.2f}{Decimal('432'):8.2f}" + " A B  T"
+    primary = "001-23-4567 01/02/1950" + f"{Decimal('1234.50'):8.2f}{Decimal('1851.70'):8.2f}{Decimal('930'):8.2f}" + "  62 and  1 month  L T"
+    member = "001-23-4567 02/03/1950" + f"{Decimal('1234.50'):8.2f}{Decimal('1851.70'):8.2f}{Decimal('617.20'):8.2f}{Decimal('432'):8.2f}" + " L B  T"
     result = parse_output(primary + "\n" + member + "\nNeed annual pre-1951 earnings in prior case\n")
     assert result["primary_insurance_amount"] == "1234.50"
     assert result["maximum_family_benefit"] == "1851.70"
@@ -125,13 +125,49 @@ def test_output_worker_and_spaced_bic_are_parsed_without_losing_cents():
     assert result["benefits"][1]["full_benefit"] == "617.20"
     assert result["insured_status"] == {"combined": True, "fully": None, "currently": None, "disability": None}
     assert result["messages"] == ["Need annual pre-1951 earnings in prior case"]
+    with pytest.raises(ValueError, match="method"):
+        parse_output(member.replace(" L B ", " A B ") + "\n")
 
 
 def test_output_adjacent_large_money_fields_and_uninsured():
-    line = "000-00-0001 12/03/1950" + "10000.0015000.00 9999.00" + "  70 and  0 months A F"
+    line = "000-00-0001 12/03/1950" + "10000.0015000.00 9999.00" + "  70 and  0 months   F"
     result = parse_output(line + "\n")
     assert result["primary_insurance_amount"] == "10000.00"
     assert result["insured_status"]["combined"] is False
+    assert result["benefits"][0]["method"] == " "
+    with pytest.raises(ValueError, match="method"):
+        parse_output(line.replace("   F", " A F") + "\n")
+
+
+@pytest.mark.parametrize("months", ["12", "99"])
+def test_output_rejects_impossible_worker_months(months):
+    row = "000-00-0023 01/15/1930  134.20  201.50  134.00  71 and  0 months L T\n"
+    assert parse_output(row)["benefits"][0]["age_months"] == 0
+    with pytest.raises(ValueError, match="months"):
+        parse_output(row.replace(" 0 months", f"{months} months"))
+
+
+def test_sample_26_rejects_unknown_family_method():
+    row = "000-00-0026 02/15/1990 1672.10 2926.20 1254.00  870.00 L C  T\n"
+    assert parse_output(row)["benefits"][0]["method"] == "L"
+    with pytest.raises(ValueError, match="method"):
+        parse_output(row.replace(" L C ", " ? C "))
+
+
+def test_output_wide_family_amounts_require_exact_padding():
+    row = "000-00-0026 02/15/1990" + "125000.00200000.00105000.25101000.00" + " L C  T\n"
+    member = parse_output(row)["benefits"][0]
+    assert member["full_benefit"] == "105000.25"
+    assert member["benefit"] == "101000.00"
+    for bad in (" 101000.00", " 870.00", "   870.00", "  870.009", "  -12.50"):
+        with pytest.raises(ValueError):
+            parse_output(row.replace("101000.00", bad))
+
+
+def test_output_signed_zero_is_zero():
+    row = "000-00-0028 01/15/1942 2200.00   -0.00 2200.00  56 and  0 months S T\n"
+    result = parse_output(row)
+    assert result["maximum_family_benefit"] == result["benefits"][0]["maximum_family_benefit"] == "0.00"
 
 
 def test_output_malformed_numeric_row_fails():
@@ -438,3 +474,18 @@ def test_output_parser_rejects_unknown_lines_and_misplaced_messages():
     parsed = parse_output("".join(SPOUSE_CASE_ROWS) + "Need annual pre-1951 earnings in prior case\n")
     assert parsed["messages"] == ["Need annual pre-1951 earnings in prior case"]
     assert check_beneficiaries(parsed, expected_beneficiaries(_spouse_case())) == []
+
+
+def test_cli_failed_launch_clears_summary(monkeypatch, tmp_path):
+    import run_cases
+
+    summary = tmp_path / "summary.json"
+    summary.write_text('{"ran": 1}')
+
+    def interrupted(*args):
+        raise RuntimeError("run interrupted")
+
+    monkeypatch.setattr(run_cases, "run_case", interrupted)
+    with pytest.raises(RuntimeError, match="run interrupted"):
+        run_cases.main(["--count", "1", "--binary", sys.executable, "--work-dir", str(tmp_path)])
+    assert not summary.exists()

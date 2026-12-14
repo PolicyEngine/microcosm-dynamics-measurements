@@ -10,6 +10,7 @@ records.
 """
 from __future__ import annotations
 
+from copy import deepcopy
 from datetime import date
 from decimal import Decimal
 import functools
@@ -17,6 +18,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 import pytest
@@ -66,13 +68,91 @@ def test_typed_fixture_is_canonical_json(key):
     assert to_dict(from_dict(TYPED[key])) == TYPED[key]
 
 
+@pytest.mark.parametrize("supply_expected", [False, True])
+def test_sample_23_requires_final_lf(monkeypatch, tmp_path, supply_expected):
+    case = from_dict(TYPED["guide-23"])
+    text = RAW["guide-23"]
+    assert dumps(case) == text and text.endswith("\n")
+    expected = expected_beneficiaries(case) if supply_expected else None
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: pytest.fail("Unterminated record reached SSA"))
+    with pytest.raises(ValueError, match="final record.*line feed"):
+        run_raw(text[:-1], BINARY, tmp_path, expected=expected)
+
+
+@pytest.mark.parametrize("number, field", [
+    (6, "disability"), (1, "extra_records"), (23, "family"), (23, "earnings_years"),
+])
+def test_present_collections_require_arrays(number, field):
+    with pytest.raises(ValueError, match=field):
+        from_dict({**TYPED[f"guide-{number}"], field: None})
+
+
+@pytest.mark.parametrize("number, path, week", [
+    (23, ("birth_date",), "1930-W03"),
+    (26, ("death_date",), "2000W11"),
+    (26, ("family", 0, "birth_date"), "1990-W07"),
+    (26, ("family", 2, "onset"), "2001-W01"),
+    (6, ("disability", 0, "onset"), "1995-W50"),
+])
+def test_dates_require_an_explicit_day(number, path, week):
+    data = deepcopy(TYPED[f"guide-{number}"])
+    target = data
+    for key in path[:-1]:
+        target = target[key]
+    weekday = date.fromisoformat(target[path[-1]]).isoweekday()
+    target[path[-1]] = week
+    with pytest.raises(ValueError, match="day"):
+        from_dict(data)
+    target[path[-1]] = week + ("-" if "-" in week else "") + str(weekday)
+    assert to_dict(from_dict(data)) == TYPED[f"guide-{number}"]
+
+
+@pytest.mark.parametrize("name", [[], {}, "two\vlines", "two\flines", "two\x1clines", "two\x1dlines", "two\x1elines"],
+                         ids=["array", "object", "vertical-tab", "form-feed", "file", "group", "record"])
+def test_name_must_fit_one_record(name):
+    with pytest.raises(ValueError, match="name"):
+        from_dict({**TYPED["guide-23"], "name": name})
+
+
+@pytest.mark.parametrize("separator", ["\n", "\r", "\v", "\f", "\x1c", "\x1d", "\x1e"],
+                         ids=["line-feed", "carriage-return", "vertical-tab", "form-feed", "file", "group", "record"])
+def test_extra_record_must_fit_one_record(separator):
+    case = from_dict({**TYPED["guide-23"], "extra_records": ["17one"]})
+    assert loads(dumps(case)) == case
+    with pytest.raises(ValueError, match="Extra records"):
+        from_dict({**TYPED["guide-23"], "extra_records": ["17two" + separator + "lines"]})
+
+
+@pytest.mark.parametrize("field", ["earnings", "cessation_pia", "cessation_mfb"])
+def test_typed_money_rejects_signed_zero(field):
+    data = deepcopy(TYPED["guide-28"])
+    if field == "earnings":
+        data["earnings"]["1965"] = "-0.00"
+    else:
+        data["disability"][1][field] = "-0.00"
+    with pytest.raises(ValueError, match="money"):
+        from_dict(data)
+
+
 def require_binary() -> None:
     if not BINARY.is_file():
         pytest.skip("Build source with anypia/build.sh before executing SSA examples")
 
 
+def test_maximum_earnings_produce_wide_mfb(tmp_path):
+    require_binary()
+    case = Case("000777888", date(2020, 4, 20), "male", BenefitType.RETIREMENT, Month(2087, 4), {},
+                earnings_years=(2042, 2086), extra_records=("20" + "1" * 45, "402026111"))
+    result = run_case(case, BINARY, tmp_path)
+    assert result["raw_output"] == "000-77-7888 04/20/202070859.20124006.9070859.00  67 and  0 months L T\n"
+    assert result["status"] == "ran", result["messages"]
+    assert result["primary_insurance_amount"] == "70859.20"
+    assert result["maximum_family_benefit"] == "124006.90"
+    assert result["benefits"][0]["benefit"] == "70859.00"
+
+
 def without_report_date(details: str) -> str:
-    """OnePage prints the run date on its fourth line; drop that line only."""
+    """Drop only the run date, on line six in stock details.out files."""
     return re.sub(r"(?m)^ +[A-Z][a-z]+ \d{1,2}, \d{4}\n", "", details, count=1)
 
 
@@ -99,7 +179,7 @@ def regular_earnings_table(details: str, case: Case) -> dict[int, Decimal]:
     """
     section = details.split("R E G U L A R   E A R N I N G S", 1)[1]
     section = re.split(r"Dividend:|I N D E X E D|\n\s*\n\s*Eff\.", section, maxsplit=1)[0]
-    lines = [re.findall(r"(\d{2})\s+([\d,]+\.\d{2})", line) for line in section.splitlines()]
+    lines = [re.findall(r"(\d{2})\s+([\d,]+\.\d{2})(?=\s|$)", line) for line in section.splitlines()]
     lines = [tokens for tokens in lines if tokens]
     has_pre_1951_total = bool(lines) and len(lines[0]) == 1 and lines[0][0][0] == "50"
     if has_pre_1951_total:
@@ -178,6 +258,17 @@ def test_sample_6_rejects_understated_1989_echo():
     assert case.earnings[1989] == Decimal("15050")
     with pytest.raises(AssertionError, match="1989"):
         assert_earnings_echo(case, {**case.earnings, 1989: Decimal("15000")})
+
+
+@pytest.mark.parametrize("bad", ["4,800.009", "4,800.00E1"])
+def test_sample_16_rejects_malformed_1963_echo(bad):
+    require_binary()
+    case, table = ssa_earnings("guide-16")
+    assert table[1963] == Decimal("4800.00")
+    details = (WORK / "guide-16/earnings/details.out").read_text()
+    assert "63   4,800.00" in details
+    with pytest.raises(AssertionError):
+        regular_earnings_table(details.replace("63   4,800.00", "63   " + bad), case)
 
 
 def test_earnings_check_compares_many_exact_years():

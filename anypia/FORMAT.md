@@ -40,12 +40,15 @@ stdout, stderr and output.
 
 Each line starts with a two-column decimal record number, conventionally zero
 padded. There is no separating delimiter; spaces inside fields are significant.
-Default earnings fields are 11 columns. Source: `vendor/oactobjs32/piadata/piaread.cpp:24–27`.
+Default earnings fields are 11 columns (`vendor/oactobjs32/piadata/piaread.cpp:28`).
 The first record must be `01`. Blank lines terminate a case, so the typed adapter
 rejects them. A following `01` starts another case. Source: `piaread.cpp:58–126`.
-All date strings are US order with leading zeros: `MMDDYYYY` for full dates,
-`MMYYYY` for month/year. Source: `vendor/oactobjs32/misc/DateFormatter.cpp:47–79`
-and `:170–205`. The typed serializer always ends every record with a newline.
+The wire format uses `MMDDYYYY` for full dates and `MMYYYY` for month/year
+(`vendor/oactobjs32/misc/DateFormatter.cpp:75–78,187,193–196`).
+`dumps` ends each record with a line feed (LF). SSA checks EOF immediately
+after reading a line and can skip an unterminated last record
+(`piaread.cpp:83–85`). `run_raw` rejects it before launch, even when the
+caller supplies `expected`.
 
 Positions below are **one-based within the payload after the two-digit record
 number**, inclusive. The adapter supports the following records as typed fields.
@@ -59,7 +62,7 @@ number**, inclusive. The adapter supports the following records as typed fields.
 | 06 | 1–4 first earnings year, 5–8 last earnings year (`Case.earnings_years`) | `piaread.cpp:419–427` |
 | 07, 08 | Backward (07) and forward (08) earnings projection: 1 type (`1` average-wage, `2` constant percent), 2–7 percent in `%6.2f` form, 8–11 the first (07) or last (08) year of entered earnings. For SSA's type `0`, no projection, the adapter omits the record, as SSA's writer does (`Case.backward_projection`, `Case.forward_projection`) | `piadata/piareadAny.cpp:111–150`; `piadata/piawriteAny.cpp:58–81`; `include/EarnProject.h:37–41` |
 | 09, 10 | Most recent/second-most-recent disability period: 1–8 onset `MMDDYYYY`, 9–14 disability entitlement `MMYYYY`, 15–20 first waiting-period month `MMYYYY`; prior periods also have 21–26 cessation `MMYYYY`, 27–36 PIA at cessation, 37–46 MFB at cessation | `piadata/DisabPeriod.cpp:171–257`; `piaread.cpp:454–529` |
-| 16 | Worker name, rest of line; use ASCII | `piaread.cpp:636–639` |
+| 16 | Worker name, rest of line. Use an ASCII string without line breaks, including vertical tab, form feed and the file, group and record separators. | `piaread.cpp:628–630` |
 | 22–29 | Up to ten earnings amounts per row, each right-aligned in 11 columns, two decimal places. Rows cover the entered span: from record 07's year (else record 06's first year) to record 08's year (else record 06's last year). A row's first year is the span's first year + `10 × (record−22)`. A case may have no rows; SSA's writer omits them when no year has the entered earnings type (`anyEntered()`) | `piadata/piareadAny.cpp:183–197`; `piadata/piawriteAny.cpp:130–158` |
 | 69–83 | Up to fifteen consecutive family members. 1–2 BIC, 3–10 birth `MMDDYYYY`, 11–16 entitlement `MMYYYY`, and only for BIC `W`, 17–24 onset `MMDDYYYY` | `piaread.cpp:539–561` |
 
@@ -83,7 +86,7 @@ The full vendor format also supports these records. The adapter passes them
 through verbatim as `Case.extra_records`: records 05, 11–15, 17–21, 30–68 and
 84–97. SSA reads their payloads in `piadata/piaread.cpp` and
 `piadata/piareadAny.cpp`; the adapter checks only that each has a two-digit type,
-appears once and has no newline. Record 20 indexes its digits from the entered span's
+appears once and has no line break, by the same rule as the worker name. Record 20 indexes its digits from the entered span's
 first year, like rows 22–29.
 
 | Record(s) | Meaning |
@@ -123,27 +126,45 @@ supports additional partial disability/date encodings, which the adapter rejects
 `from_dict` rejects unknown keys at every level (case, disability period, family
 member, projection) and missing required keys, so a misspelled optional key such
 as `benefit_data` fails instead of leaving `benefit_date` at its default.
-Only omission or JSON `null` leaves an optional date unset. Earnings, cessation
-amounts and projection percentages are decimal strings. Span and projection years
-are integers. Earnings keys must be four ASCII digits, so `"01978"` cannot replace
-`"1978"` when the adapter converts years to integers. The JSONL reader rejects
-repeated keys before building a dictionary. Family, disability and extra records
-use arrays.
+Only omission or JSON `null` leaves an optional date unset. Birth, death and
+onset dates require an explicit day. The adapter accepts `1930-01-15` and
+`19300115`, and ISO week dates with a weekday (`1930-W03-3` or `1930W033`).
+It rejects `1930-W03` and `1930W03` because neither specifies a day.
+
+When present, `family`, `disability`, `extra_records` and `earnings_years` must
+be JSON arrays. Explicit `null` fails. The required `earnings` field is an
+object. Span and projection years are integers. Earnings keys must be four
+ASCII digits, so `"01978"` cannot replace `"1978"` when the adapter converts
+years to integers. The JSONL reader rejects repeated keys before building a
+dictionary.
+
+Earnings, cessation amounts and projection percentages are decimal strings.
+They require ASCII digits before the optional decimal point and at least one
+digit after a point. The adapter rejects a leading point (`.50`), leading plus
+sign (`+12.34`), trailing point (`1.`) and exponents. Values must be exact
+multiples of 0.01. Only percentages may have a minus sign. Signed money,
+including `-0.00`, fails input validation.
 
 ## Output
 
 For retirement/disability there is one worker row followed by zero or more family
 rows. Survivors have family rows only. Every row begins `SSS-SS-SSSS MM/DD/YYYY`.
-The next fields use width 8, fixed point with two decimals, and can abut without
-whitespace. The output stream uses fixed point (`vendor/anypiab/anypiabdoc.cpp:157`
+The next fields use a minimum width of eight and can abut without whitespace.
+The output stream uses fixed point (`vendor/anypiab/anypiabdoc.cpp:157`
 and `vendor/oactobjs32/misc/genfile.cpp:33–41`). The worker and family rows use
 space padding and two decimals (`anypiabdoc.cpp:286–289,319–324`). The parser
-rejects exponents and values with a different number of decimal places.
+reads through the second fractional digit and checks the left padding for
+each amount. It reads `-0.00` as `0.00` and rejects other negative amounts,
+exponents and values with a different number of decimal places.
 
 | Row | Following fields |
 | --- | --- |
 | Worker | PIA, MFB, rounded worker benefit; space; fixed-width age text; space; one-character computation method; space; combined insurance `T`/`F` |
 | Family | Worker PIA, worker MFB, full auxiliary/survivor benefit, rounded auxiliary/survivor benefit; space; one-character method; space; two-character BIC; space; combined insurance `T`/`F` |
+
+The worker age has 0–11 months (`vendor/oactobjs32/misc/age.cpp:51–54,83–88`).
+Both row types require a method code emitted by `piadata/Pifc.cpp:24–75`,
+including the blank code.
 
 The primary row does not output a BIC; the adapter labels it `A ` based on its
 worker role. No AME/AIME columns are enabled in this build. The only other line

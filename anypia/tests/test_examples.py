@@ -21,6 +21,7 @@ ANYPIA = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ANYPIA.parent))
 from anypia.cases import check_beneficiaries, expected_beneficiaries, from_dict, parse_output
 from anypia.run_cases import run_raw
+from anypia.tests.report_examples import clear_summary
 
 FIXTURES = Path(__file__).parent / "fixtures"
 GUIDE = {item["number"]: item for item in json.loads((FIXTURES / "guide-examples.json").read_text())}
@@ -100,9 +101,18 @@ def guide_values(number: int) -> dict[str, str | list[str]]:
             for field, amount in GUIDE[number]["expected"].items()}
 
 
+def prepare_comparison(directory: Path) -> Path:
+    """Clear evidence before launch, even if the rerun never writes a report."""
+    clear_summary(WORK.parent)
+    comparison = directory / "comparison.json"
+    comparison.unlink(missing_ok=True)
+    return comparison
+
+
 def execute_example(number: int) -> dict:
     """Run SSA's raw record text; the typed fixture only supplies expected rows."""
     directory = WORK / f"sample-{number:02d}"
+    comparison = prepare_comparison(directory)
     expected_rows = expected_beneficiaries(from_dict(TYPED[f"guide-{number}"]))
     run = run_raw(INPUTS[number], BINARY, directory, timeout=120, expected=expected_rows)
     report = directory / "details.out"
@@ -114,14 +124,17 @@ def execute_example(number: int) -> dict:
     compared = {field: observed.get(field) for field in guide}
     different = {field: {"expected": guide[field], "actual": compared[field]}
                  for field in guide if compared[field] != guide[field]}
+    pin = KNOWN.get(str(number))
+    pinned = (run["status"] == "ran" and bool(different) and pin is not None
+              and compared == pin["observed"] and run["raw_output"] == pin["output"])
     result = {"number": number, "guide_pdf_page": GUIDE[number]["pdf_page"],
               "guide_computation_year": GUIDE[number]["computation_year"],
               "source_computation_year": 2025, "status": run["status"], "returncode": run["returncode"],
               "guide": guide, "compared": compared, "different": different, "output": run["raw_output"],
               "observed_mapped_fields": observed, "calculator_messages": run["messages"],
               "reproduced": run["status"] == "ran" and not different,
-              "known_difference": str(number) in KNOWN}
-    (directory / "comparison.json").write_text(json.dumps(result, indent=2) + "\n")
+              "known_difference": pinned}
+    comparison.write_text(json.dumps(result, indent=2) + "\n")
     return result
 
 
@@ -138,23 +151,73 @@ def test_example_inventory():
 
 def test_sample_22_cannot_reuse_stale_details(monkeypatch, tmp_path):
     """Replay good benefit rows without the report that establishes regular PIA."""
-    monkeypatch.setattr(sys.modules[__name__], "WORK", tmp_path)
-    directory = tmp_path / "sample-22"
-    directory.mkdir()
+    monkeypatch.setattr(sys.modules[__name__], "WORK", tmp_path / "examples")
+    directory = WORK / "sample-22"
     report = directory / "details.out"
-    report.write_text("      *Based on Child-Care Dropout Year Method\n"
-                      "         Wage-Indexed Formula Non-Freeze (1977 Act) PIA: 1,468.00\n"
-                      "         Child-Care Dropout Year Method PIA: 1,567.00\n")
+    comparison = directory / "comparison.json"
+    summaries = [tmp_path / "example-results.json", tmp_path / "example-results-table.md"]
 
-    def without_details(command, **kwargs):
+    def replay(command, **kwargs):
         (kwargs["cwd"] / "output").write_text(
             "000-00-0022 01/15/1966 1567.00 2350.40 1567.00  33 and  0 months Y T\n")
+        if write_details:
+            report.write_text("      *Based on Child-Care Dropout Year Method\n"
+                              "         Wage-Indexed Formula Non-Freeze (1977 Act) PIA: 1,468.00\n"
+                              "         Child-Care Dropout Year Method PIA: 1,567.00\n")
         return subprocess.CompletedProcess(command, 0, "", "")
 
-    monkeypatch.setattr(subprocess, "run", without_details)
+    monkeypatch.setattr(subprocess, "run", replay)
+    write_details = True
+    assert execute_example(22)["reproduced"]
+    assert comparison.is_file()
+    for summary in summaries:
+        summary.write_text("previous run")
+    write_details = False
     with pytest.raises(AssertionError, match="details.out"):
         execute_example(22)
     assert not report.exists()
+    assert not comparison.exists()
+    assert all(not summary.exists() for summary in summaries)
+
+
+@pytest.mark.parametrize("change", ["MFB", "comparison"])
+def test_sample_18_requires_both_pins(monkeypatch, tmp_path, change):
+    monkeypatch.setattr(sys.modules[__name__], "WORK", tmp_path / "examples")
+    pin = KNOWN["18"]
+    output = pin["output"]
+
+    def replay(command, **kwargs):
+        (kwargs["cwd"] / "output").write_text(output)
+        (kwargs["cwd"] / "details.out").write_text("Sample 18\n")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", replay)
+    assert execute_example(18)["known_difference"]
+    if change == "MFB":
+        output = output.replace("5922.50", "5922.59")
+    else:
+        monkeypatch.setitem(pin["observed"], "PIA", "3383.89")
+    execute_example(18)
+    result = json.loads((WORK / "sample-18/comparison.json").read_text())
+    assert result["status"] == "ran" and result["different"]
+    assert not result["reproduced"] and not result["known_difference"]
+
+
+def test_embedded_failure_clears_previous_comparison(monkeypatch, tmp_path):
+    monkeypatch.setattr(sys.modules[__name__], "WORK", tmp_path / "examples")
+    monkeypatch.setattr(sys.modules[__name__], "BINARY", Path(sys.executable))
+    monkeypatch.setattr(sys.modules[__name__], "SOURCE_BINARY", Path(sys.executable))
+    comparison = WORK / "embedded-source-sample/comparison.json"
+    comparison.parent.mkdir(parents=True)
+    comparison.write_text("{}")
+
+    def failed_launch(*args, **kwargs):
+        raise OSError("failed launch")
+
+    monkeypatch.setattr(subprocess, "run", failed_launch)
+    with pytest.raises(OSError, match="failed launch"):
+        test_embedded_source_example()
+    assert not comparison.exists()
 
 
 def test_known_differences_table_is_well_formed():
@@ -177,17 +240,16 @@ def test_documented_example(number):
     result = execute_example(number)
     assert result["status"] == "ran", result
     pinned = KNOWN.get(str(number))
-    if result["compared"] == result["guide"]:
+    if result["reproduced"]:
         if pinned is not None:
             warnings.warn(StaleKnownDifference(
                 f"Sample {number} now reproduces the guide; remove it from known-differences.json"))
         return
-    if pinned is not None and result["compared"] == pinned["observed"]:
-        assert result["output"] == pinned["output"]
+    if pinned is not None:
+        assert result["known_difference"], (result["compared"], pinned["observed"],
+                                            result["output"], pinned["output"])
         pytest.xfail(f"Pinned difference from the guide, cause unconfirmed: {json.dumps(result['different'])}")
-    pytest.fail(f"Sample {number} matches neither the guide nor its pinned values: "
-                f"compared {json.dumps(result['compared'])}, guide {json.dumps(result['guide'])}, "
-                f"pinned {json.dumps(pinned['observed']) if pinned else None}")
+    pytest.fail(f"Sample {number} differs from the guide: {json.dumps(result['different'])}")
 
 
 def test_embedded_source_example():
@@ -201,6 +263,7 @@ def test_embedded_source_example():
     if not SOURCE_BINARY.is_file():
         pytest.skip("build.sh also links work/build/anypiatest, SSA's embedded sample")
     native = WORK / "embedded-source-sample"
+    comparison = prepare_comparison(native)
     native.mkdir(parents=True, exist_ok=True)
     (native / "output").unlink(missing_ok=True)
     (native / "details.out").unlink(missing_ok=True)
@@ -216,7 +279,7 @@ def test_embedded_source_example():
               "source": "vendor/anypiab/anypiatestdoc.cpp:133-157", "observed": parsed,
               "translated_status": translated["status"],
               "translated_output_identical": translated["raw_output"] == output}
-    (native / "comparison.json").write_text(json.dumps(report, indent=2) + "\n")
+    comparison.write_text(json.dumps(report, indent=2) + "\n")
     assert process.returncode == 0, report
     assert check_beneficiaries(parsed, expected_rows) == [], report
     assert translated["status"] == "ran", translated

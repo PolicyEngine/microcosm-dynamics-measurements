@@ -74,7 +74,7 @@ def money(value: Decimal | str | int) -> Decimal:
         amount = Decimal(value)
     except (InvalidOperation, TypeError, ValueError) as error:
         raise ValueError(f"Expected a decimal amount: {value!r}") from error
-    if not amount.is_finite() or amount < 0 or amount != amount.quantize(Decimal(".01")):
+    if not amount.is_finite() or amount.is_signed() or amount != amount.quantize(Decimal(".01")):
         raise ValueError(f"Expected nonnegative money with at most two decimals: {value!r}")
     return amount.quantize(Decimal(".01"))
 
@@ -226,14 +226,14 @@ class Case:
         if not all(item is None or isinstance(item, Projection) for item in (self.backward_projection, self.forward_projection)):
             raise ValueError("Projections must be Projection values or None")
         self._normalize_earnings()
-        if "\n" in self.name or "\r" in self.name:
-            raise ValueError("Name must fit one record")
-        if self.name and not self.name.isascii():
-            raise ValueError("Use ASCII names in the calculator's legacy file format")
+        if not isinstance(self.name, str) or not self.name.isascii():
+            raise ValueError("Worker name must be an ASCII string")
+        if self.name and self.name.splitlines() != [self.name]:
+            raise ValueError("Worker name must fit one record")
         seen_extra: set[int] = set()
         for line in self.extra_records:
-            if not isinstance(line, str) or len(line) < 2 or not line.isascii() or not line[:2].isdigit() or "\n" in line or "\r" in line:
-                raise ValueError("Extra records must include a two-digit type and no newline")
+            if not isinstance(line, str) or len(line) < 2 or not line.isascii() or not line[:2].isdigit() or line.splitlines() != [line]:
+                raise ValueError("Extra records must include a two-digit type and no line break")
             number = int(line[:2])
             if number in seen_extra:
                 raise ValueError("Extra record types must be unique")
@@ -483,8 +483,15 @@ def _optional_month(value: str | None) -> Month | None:
     return None if value is None else Month.from_iso(value)
 
 
-def _optional_date(value: str | None) -> date | None:
-    return None if value is None else date.fromisoformat(value)
+def _full_date(value: str, field: str) -> date:
+    # date.fromisoformat defaults a missing ISO weekday to Monday.
+    if not isinstance(value, str) or re.fullmatch(r"[0-9]{4}-?W[0-9]{2}", value):
+        raise ValueError(f"{field} requires a date with an explicit day, got {value!r}")
+    return date.fromisoformat(value)
+
+
+def _optional_date(value: str | None, field: str) -> date | None:
+    return None if value is None else _full_date(value, field)
 
 
 def _projection_from_dict(value: dict | None, where: str) -> Projection | None:
@@ -498,26 +505,26 @@ def from_dict(value: dict) -> Case:
     """Read to_dict's JSON types. Only null or omission can leave a date unset."""
     value = _check_keys(value, _CASE_KEYS, _CASE_REQUIRED, "case")
     for field in ("family", "disability", "extra_records", "earnings_years"):
-        if value.get(field) is not None and not isinstance(value[field], list):
+        if field in value and not isinstance(value[field], list):
             raise ValueError(f"{field} must be a JSON array")
     try:
         disability = [_check_keys(p, _DISABILITY_KEYS, {"onset", "entitlement", "waiting"}, "disability period")
-                      for p in value.get("disability") or []]
+                      for p in value.get("disability", [])]
         family = [_check_keys(m, _FAMILY_KEYS, {"bic", "birth_date", "entitlement"}, "family member")
-                  for m in value.get("family") or []]
+                  for m in value.get("family", [])]
         years = value.get("earnings_years")
         return Case(
-            value["ssn"], date.fromisoformat(value["birth_date"]), value["sex"], BenefitType[value["benefit_type"].upper()],
+            value["ssn"], _full_date(value["birth_date"], "birth_date"), value["sex"], BenefitType[value["benefit_type"].upper()],
             _optional_month(value.get("entitlement")), _earnings_from_dict(value["earnings"]),
-            _optional_month(value.get("benefit_date")), _optional_date(value.get("death_date")),
+            _optional_month(value.get("benefit_date")), _optional_date(value.get("death_date"), "death_date"),
             tuple(DisabilityPeriod(
-                date.fromisoformat(p["onset"]), Month.from_iso(p["entitlement"]), Month.from_iso(p["waiting"]),
+                _full_date(p["onset"], "disability onset"), Month.from_iso(p["entitlement"]), Month.from_iso(p["waiting"]),
                 _optional_month(p.get("cessation")), money(_decimal_string(p.get("cessation_pia", "0"))),
                 money(_decimal_string(p.get("cessation_mfb", "0"))),
             ) for p in disability),
-            tuple(FamilyMember(m["bic"], date.fromisoformat(m["birth_date"]), Month.from_iso(m["entitlement"]),
-                               _optional_date(m.get("onset"))) for m in family),
-            value.get("name", ""), tuple(value.get("extra_records") or ()),
+            tuple(FamilyMember(m["bic"], _full_date(m["birth_date"], "family birth_date"), Month.from_iso(m["entitlement"]),
+                               _optional_date(m.get("onset"), "family onset")) for m in family),
+            value.get("name", ""), tuple(value.get("extra_records", ())),
             tuple(years) if years is not None else None,
             _projection_from_dict(value.get("backward_projection"), "backward_projection"),
             _projection_from_dict(value.get("forward_projection"), "forward_projection"),
@@ -542,26 +549,29 @@ def expected_beneficiaries(case: Case) -> list[dict]:
 
 
 _OUTPUT_HEAD = re.compile(r"^(\d{3}-\d{2}-\d{4}) (\d{2}/\d{2}/\d{4})")
-_PRIMARY_TAIL = re.compile(r"^\s*(\d+) and\s*(\d+) months?\s+(.) ([TF])$")
+_PRIMARY_TAIL = re.compile(r"^ +([0-9]+) and +([0-9]+) months? +(.) ([TF])$")
 _FAMILY_TAIL = re.compile(r"^ (.) (.{2}) ([TF])$")
+_METHOD_CODES = frozenset(" 578BCKLMNOSVWY")  # piadata/Pifc.cpp:24-75
+_OUTPUT_MONEY = re.compile(r" *((?:0|[1-9][0-9]*)\.[0-9]{2}|-0\.00)")
 # The only non-row line savecase() writes to the output file
 # (vendor/anypiab/anypiabdoc.cpp:331-336). Errors go to stderr instead.
 KNOWN_OUTPUT_MESSAGES = ("Need annual pre-1951 earnings in prior case",)
 
 
-def _output_money(field: str) -> Decimal:
-    # anypiabdoc.cpp:157,286-289,319-324 and misc/genfile.cpp:33-41
-    # set fixed point, space padding, width eight and two decimal places.
-    if len(field) != 8 or not re.fullmatch(r" *(?:0|[1-9][0-9]*)\.[0-9]{2}", field):
-        raise ValueError(f"Expected a fixed-point benefit field, got {field!r}")
-    return Decimal(field)
+def _output_money(line: str, offset: int) -> tuple[str, int]:
+    # setw(8) is a minimum. The second cent digit ends the field even when
+    # the next amount starts immediately (anypiabdoc.cpp:286-289,319-324).
+    match = _OUTPUT_MONEY.match(line, offset)
+    if not match or match[0] != match[1].rjust(8):
+        raise ValueError(f"Expected a padded fixed-point benefit at column {offset + 1}")
+    return ("0.00" if match[1] == "-0.00" else match[1]), match.end()
 
 
 def parse_output(text: str) -> dict:
     """Parse the unmodified non-Statement savecase() output, including messages.
 
-    PIA/MFB/full/rounded amounts have width eight. Fixed-width parsing also
-    handles adjacent amounts without whitespace. Granular insured-status
+    PIA/MFB/full/rounded amounts have minimum width eight and can abut
+    without whitespace. Granular insured-status
     results are absent from SSA's output and explicitly remain None.
 
     A single known message may follow the last benefit row of the case.
@@ -586,18 +596,28 @@ def parse_output(text: str) -> dict:
             raise ValueError(f"Output line {number} is neither a benefit row nor a known calculator message: {line!r}")
         offset = head.end()
         try:
-            pia, mfb, amount = [_output_money(line[offset + n * 8:offset + (n + 1) * 8]) for n in range(3)]
-            tail = line[offset + 24:]
-            primary = _PRIMARY_TAIL.fullmatch(tail)
+            pia, offset = _output_money(line, offset)
+            mfb, offset = _output_money(line, offset)
+            amount, offset = _output_money(line, offset)
+            primary = _PRIMARY_TAIL.fullmatch(line[offset:])
             if primary:
-                row = {"role": "worker", "bic": "A ", "full_benefit": None, "benefit": str(amount), "age_years": int(primary[1]), "age_months": int(primary[2]), "method": primary[3], "insured": primary[4] == "T"}
+                months = int(primary[2])
+                if months > 11:  # misc/age.cpp:51-54,83-88
+                    raise ValueError(f"Worker age months outside 0..11: {months}")
+                row = {"role": "worker", "bic": "A ", "full_benefit": None, "benefit": amount,
+                       "age_years": int(primary[1]), "age_months": months,
+                       "method": primary[3], "insured": primary[4] == "T"}
             else:
-                rounded = _output_money(tail[:8])
-                family = _FAMILY_TAIL.fullmatch(tail[8:])
+                rounded, offset = _output_money(line, offset)
+                family = _FAMILY_TAIL.fullmatch(line[offset:])
                 if not family:
                     raise ValueError("Unknown family output tail")
-                row = {"role": "family", "bic": family[2], "full_benefit": str(amount), "benefit": str(rounded), "method": family[1], "insured": family[3] == "T"}
-            row.update({"ssn": head[1].replace("-", ""), "birth_date": _parse_date(head[2].replace("/", "")).isoformat(), "primary_insurance_amount": str(pia), "maximum_family_benefit": str(mfb)})
+                row = {"role": "family", "bic": family[2], "full_benefit": amount, "benefit": rounded,
+                       "method": family[1], "insured": family[3] == "T"}
+            if row["method"] not in _METHOD_CODES:
+                raise ValueError(f"Unknown calculation method {row['method']!r}")
+            row.update({"ssn": head[1].replace("-", ""), "birth_date": _parse_date(head[2].replace("/", "")).isoformat(),
+                        "primary_insurance_amount": pia, "maximum_family_benefit": mfb})
             benefits.append(row)
         except Exception as error:
             raise ValueError(f"Could not parse calculator row {line!r}: {error}") from error

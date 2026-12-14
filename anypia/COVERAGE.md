@@ -26,13 +26,14 @@ Paths in the table are relative to `anypia/`. `D/` abbreviates
 `B/` abbreviates `vendor/anypiab/`. Line numbers refer to the downloaded source
 (portability patches may move lines in the working copy).
 
-The active path is `B/anypiabdoc.cpp:201-216` → `PiaCalAny::calculate2`
-(`D/piacalany.cpp:165-190`) → `PiaCalPL::piaCal`
-(`D/PiaCalPL.cpp:54-130`), followed by widow reindexing and `PiaCal::piaCal3`.
-`PiaCalPL::piaCal:69-126` constructs applicable methods and calls each method's
-`calculate()`. `D/piacal.cpp:298-330` selects the greatest PIA and the MFB
-associated with that PIA; it does **not** simply select the largest MFB across
-methods.
+The batch driver calls `calculate2`, `reindWidCalAll` and `piaCal3` before
+`savecase` (`B/anypiabdoc.cpp:201-216`). `PiaCalAny` inherits from `PiaCalLC`
+(`H/piacalany.h:20`) and calls `PiaCalLC::calculate2` (`D/piacalany.cpp:190`).
+That function calls the base calculation and then `piaCal`
+(`D/PiaCalLC.cpp:527-538`). `D/PiaCalLC.cpp:416-512` constructs the applicable
+methods, calls each method's `calculate()`, then calls `piaCal1` and `piaCal2`.
+`D/piacal.cpp:63,109,298-330` selects the greatest PIA and the corresponding
+MFB, using the wage-indexed MFB for the reindexed widow method.
 
 Stock output fields used below are actual members written by
 `B/anypiabdoc.cpp:258-328`:
@@ -57,12 +58,12 @@ PIA can instead be reflected in her benefit and `PIFC=W`.
 | Wage-indexed PIA (1977 amendments) | computed | `D/WageInd.cpp:98-123` indexes earnings, selects high years, computes AIME, portions it at bend points, and evaluates PIA. `D/PiaMethod.cpp:340-355` divides selected earnings by `12*N`; `D/WageIndGeneral.cpp:196-203` sums formula portions times percentages. | PIA; PIFC; worker/family benefit |
 | Old-start PIA, including historical amendment variants | computed | `D/oldstart.cpp:129-162` selects the amendment method, imputes pre-1951 earnings, selects years, applies two formula percentages and increment years; `:165-219` chooses 1939/1950/1958 conversion branches or the frozen December 1978 table; `:250-277` applies later table/increase rules. | PIA; PIFC |
 | PIA-table / new-start historical PIA | computed | `D/PiaTable.cpp:106-133` excludes freeze years, orders earnings, computes AME, evaluates `oldPiaCal`/`cpiBase`, and saves `piasub`. `D/oldpia.cpp:39-60` dispatches historical amendment tables; `:74-189` extends/increases the table. | PIA; PIFC |
-| Transitional guarantee PIA | computed | `D/TransGuar.cpp:93-121` uses pre-eligibility earnings, selects high years, evaluates the frozen December 1978 PIA table and applies post-eligibility COLAs. Applicability is tested at `:66-87`. | PIA; PIFC |
-| Special minimum PIA | computed | `D/SpecMin.cpp:98-141` counts coverage years, caps excess years, obtains the date-specific special-minimum PIA, or multiplies excess years by the earlier minimum amount; `:162-164` limits usable years. `D/PiaMethod.cpp:138-150` compares earnings to coverage thresholds. | PIA; PIFC |
+| Transitional guarantee PIA | computed | `D/TransGuarLC.cpp:60-85` checks eligibility in a five-year window from 1979 (ten years when the TRANSGUAR1 indicator is 2), benefit type, survivor death date, totalization and first earnings year. `D/TransGuar.cpp:93-121` selects high pre-eligibility earnings, evaluates the frozen December 1978 PIA table and applies COLAs. | PIA, PIFC |
+| Special minimum PIA | computed | `D/PiaMethod.cpp:138-150` compares earnings to coverage thresholds. `D/SpecMin.cpp:98-141` uses excess coverage years to look up the date-specific PIA or multiply by the earlier minimum amount. The override in `D/SpecMinLC.cpp:32-37` subtracts ten years, floors at zero and caps the result using the eligibility and benefit years. | PIA, PIFC |
 | Frozen minimum PIA | computed | `D/FrozMin.cpp:77-84,96-107` initializes $122, sets the increase starting year using entitlement/death and age 65, then applies COLAs. | PIA; PIFC |
 | Child-care dropout PIA | computed | `D/ChildCareCalc.cpp:103-128` indexes/selects earnings, reduces computation years by qualifying child-care dropout years, recalculates AIME and formula PIA. `:149-211` tests supplied child-care flags and allowed earnings, and swaps/selects years. | PIA; PIFC |
 | Disability PIA guarantee | computed | `D/DibGuar.cpp:95-109` selects the prior disability period, tests the benefit gap, starts from the **input** cessation PIA, and applies the appropriate COLAs. This computes the guarantee from prior supplied amounts, not the original prior award. | PIA; PIFC |
-| Reindexed widow(er) PIA | computed | `D/PiaCalPL.cpp:169-177` constructs and calculates applicable widow methods; `D/ReindWid.cpp:113-153,165-179` reindexes earnings, selects high years and evaluates/increases a widow-specific PIA. `D/piacal.cpp:205-215` substitutes it when higher. | family full benefit, family benefit, PIFC `W`; family row's PIA field still repeats worker PIA |
+| Reindexed widow(er) PIA | computed | `D/piacal.cpp:1805-1813` calls `reindWidCal` for each widow(er). `D/PiaCalLC.cpp:555-567` checks applicability, constructs `ReindWidLC` and calls its calculation. `D/ReindWid.cpp:113-153,165-179` reindexes earnings, selects high years and evaluates and increases a widow-specific PIA. `D/piacal.cpp:205-215` uses it for the full benefit when higher. | family full benefit, family benefit, PIFC `W`. The family row's PIA field still repeats worker PIA |
 | Wage-indexed PIA without disability freeze | computed | `D/WageIndNonFreeze.cpp:60-83` tests non-freeze insured status/applicability; `:117-142` uses non-freeze eligibility/computation years to calculate AIME and formula PIA; `:153-180` applies WEP/COLAs/totalization and MFB. | PIA; PIFC |
 | Windfall elimination provision, wage-indexed and old-start | computed | `D/WageIndGeneral.cpp:60-82` computes coverage years, reduced first-factor PIA and half-pension guarantee; `D/oldstart.cpp:221-231` applies the lesser of half pension/half PIA reduction. `D/PiaMethod.cpp:493-503` gates WEP by eligibility, pension and benefit dates, excluding survivors and benefit dates on/after `amend118_273`; `D/piaparms.cpp:101` sets that cutoff to January 2024. | PIA; PIFC; downstream benefits. No separate WEP reduction field |
 | Totalization PIA and attributed earnings | computed | `D/piacal.cpp:706-713,813-855` computes relative earnings position, attributes earnings and caps them; `D/PiaMethod.cpp:359-371` multiplies the PIA by US QCs divided by `4*N` and deconverts to eligibility. Called by `D/WageInd.cpp:151-156`, `D/oldstart.cpp:239-241`, `D/PiaTable.cpp:134-138`, and `D/WageIndNonFreeze.cpp:170-175`. | PIA; PIFC; downstream benefits. Totalization election is input |

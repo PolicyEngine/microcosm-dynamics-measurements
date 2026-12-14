@@ -5,8 +5,15 @@ import json
 from pathlib import Path
 
 
+def clear_summary(work: Path) -> None:
+    """An incomplete set of comparisons cannot support either report."""
+    (work / "example-results.json").unlink(missing_ok=True)
+    (work / "example-results-table.md").unlink(missing_ok=True)
+
+
 def main() -> None:
     work = Path(__file__).resolve().parents[1] / "work"
+    clear_summary(work)
     results = [json.loads((work / "examples" / f"sample-{number:02d}" / "comparison.json").read_text())
                for number in range(1, 31)]
     embedded = json.loads((work / "examples/embedded-source-sample/comparison.json").read_text())
