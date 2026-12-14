@@ -3,6 +3,7 @@
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
+import json
 import os
 from pathlib import Path
 import sys
@@ -186,6 +187,30 @@ def test_runner_distinguishes_ssa_errors_from_unexpected_exits(monkeypatch, tmp_
     assert "Calculator diagnostic" in result["messages"]
 
 
+@pytest.mark.parametrize("returncode, write_empty, status, exit_code", [
+    (0, True, "inconsistent", 1),
+    (0, False, "inconsistent", 1),
+    (2, False, "refused", 0),
+], ids=["empty-output", "missing-output", "ssa-refusal"])
+def test_cli_requires_rows_on_success(monkeypatch, tmp_path, returncode, write_empty, status, exit_code):
+    import subprocess
+    import run_cases
+
+    def fake_process(command, **kwargs):
+        if write_empty:
+            (kwargs["cwd"] / "output").touch()
+        return subprocess.CompletedProcess(command, returncode, "", "")
+
+    monkeypatch.setattr(run_cases.subprocess, "run", fake_process)
+    output = tmp_path / "results.jsonl"
+    code = run_cases.main(["--count", "1", "--binary", sys.executable,
+                           "--work-dir", str(tmp_path), "--output", str(output)])
+    result = json.loads(output.read_text())
+    assert (result["status"], code) == (status, exit_code)
+    assert result["returncode"] == returncode
+    assert json.loads((tmp_path / "summary.json").read_text())[status] == 1
+
+
 @pytest.mark.skipif(not BINARY.exists(), reason="Build source first")
 def test_three_generated_case_types_reach_calculator(tmp_path):
     from run_cases import run_case
@@ -289,6 +314,84 @@ def _spouse_case():
     return replace(ret, family=(FamilyMember("B ", ret.birth_date, ret.entitlement),))
 
 
+def test_from_dict_rejects_colliding_earnings_years():
+    values = to_dict(next(generate_cases(1, 55)))
+    assert values["earnings"]["1978"] == "55656.72"
+    values["earnings"]["01978"] = "0.00"
+    with pytest.raises(ValueError, match="earnings year"):
+        from_dict(values)
+
+
+def test_cli_rejects_repeated_earnings_key(monkeypatch, tmp_path):
+    import run_cases
+
+    raw = json.dumps(to_dict(next(generate_cases(1, 55))))
+    inputs = tmp_path / "cases.jsonl"
+    inputs.write_text(raw.replace('"1978": "55656.72"', '"1978": "55656.72", "1978": "0.00"'))
+    monkeypatch.setattr(run_cases, "run_case", lambda *args: pytest.fail("Duplicate key reached SSA"))
+    with pytest.raises(ValueError, match="Duplicate JSON key.*1978"):
+        run_cases.main(["--input", str(inputs), "--binary", sys.executable, "--work-dir", str(tmp_path)])
+
+
+@pytest.mark.parametrize("key", ["01978", " 1978", "+1978", "1_978", "１９７８", 1978])
+def test_from_dict_requires_canonical_earnings_years(key):
+    values = to_dict(next(generate_cases(1, 55)))
+    values["earnings"] = {key: "10.00"}
+    with pytest.raises(ValueError, match="earnings year"):
+        from_dict(values)
+
+
+@pytest.mark.parametrize("field", ["disability", "family", "extra_records"])
+def test_from_dict_rejects_false_instead_of_array(field):
+    values = to_dict(_spouse_case())
+    values[field] = False
+    with pytest.raises(ValueError, match=field):
+        from_dict(values)
+
+
+@pytest.mark.parametrize("bad", [False, 0, "", [], {}])
+def test_from_dict_rejects_invalid_benefit_date(bad):
+    values = to_dict(_spouse_case())
+    values["benefit_date"] = bad
+    with pytest.raises(ValueError):
+        from_dict(values)
+
+
+@pytest.mark.parametrize("field", ["death_date", "entitlement", "onset", "cessation"])
+def test_from_dict_rejects_false_optional_dates(field):
+    _, disability, survivor = generate_cases(3, 55)
+    if field == "entitlement":
+        values = to_dict(survivor)
+        values[field] = False
+    elif field == "cessation":
+        values = to_dict(disability)
+        values["disability"][0][field] = False
+    elif field == "onset":
+        values = to_dict(_spouse_case())
+        values["family"][0][field] = False
+    else:
+        values = to_dict(_spouse_case())
+        values[field] = False
+    with pytest.raises(ValueError):
+        from_dict(values)
+
+
+@pytest.mark.parametrize("field", ["earnings", "cessation_pia", "cessation_mfb", "percent"])
+@pytest.mark.parametrize("bad", [False, 0, 0.5])
+def test_from_dict_requires_decimal_strings(field, bad):
+    prior = DisabilityPeriod(date(2000, 2, 3), Month(2000, 8), Month(2000, 3), Month(2003, 3))
+    values = to_dict(replace(_spouse_case(), disability=(prior,)))
+    if field == "earnings":
+        values["earnings"]["1978"] = bad
+    elif field == "percent":
+        values["forward_projection"] = {"kind": "constant", "year": values["earnings_years"][1],
+                                        "percent": bad}
+    else:
+        values["disability"][0][field] = bad
+    with pytest.raises(ValueError, match="decimal string"):
+        from_dict(values)
+
+
 def _run_with_output(monkeypatch, tmp_path, output: str) -> dict:
     import subprocess
     import run_cases
@@ -313,8 +416,13 @@ def _run_with_output(monkeypatch, tmp_path, output: str) -> dict:
     ("".join(SPOUSE_CASE_ROWS)[:-1], "crashed"),                    # unfinished last line
     (SPOUSE_CASE_ROWS[0] + "\n" + SPOUSE_CASE_ROWS[1], "crashed"),  # blank line among rows
     (SPOUSE_CASE_ROWS[0] + "Unexpected calculator note\n" + SPOUSE_CASE_ROWS[1], "crashed"),
+    (SPOUSE_CASE_ROWS[0] + "Need annual pre-1951 earnings in prior case\n" + SPOUSE_CASE_ROWS[1], "crashed"),
+    (SPOUSE_CASE_ROWS[0] + SPOUSE_CASE_ROWS[1].replace(" B  T", " B  F"), "inconsistent"),
+    ("".join(SPOUSE_CASE_ROWS).replace("1832.00", "1832E+0"), "crashed"),
+    ("".join(SPOUSE_CASE_ROWS).replace(" 858.00", "858.000"), "crashed"),
 ], ids=["stock", "truncated-worker-ssn", "spouse-row-removed", "worker-row-removed", "extra-row",
-        "reordered", "wrong-bic", "pia-disagrees", "unfinished-line", "blank-line", "unknown-line"])
+        "reordered", "wrong-bic", "pia-disagrees", "unfinished-line", "blank-line", "unknown-line",
+        "message-between-rows", "insurance-disagrees", "exponent", "family-precision"])
 def test_runner_reports_ran_only_for_complete_output(monkeypatch, tmp_path, output, status):
     result = _run_with_output(monkeypatch, tmp_path, output)
     assert result["status"] == status, result["messages"]

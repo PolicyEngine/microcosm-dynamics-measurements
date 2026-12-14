@@ -460,38 +460,69 @@ def _check_keys(value: object, allowed: set[str], required: set[str], where: str
     return value
 
 
+def _decimal_string(value: object) -> str:
+    # Decimal also accepts booleans, floats and (sign, digits, exponent) lists.
+    if not isinstance(value, str) or not re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?", value):
+        raise ValueError(f"Expected a decimal string, got {value!r}")
+    return value
+
+
+def _earnings_from_dict(value: object) -> dict[int, Decimal]:
+    if not isinstance(value, dict):
+        raise ValueError("earnings must be a JSON object of year: amount")
+    earnings = {}
+    for year, amount in value.items():
+        # Only one spelling per year can reach int(), so keys cannot collide.
+        if not isinstance(year, str) or not re.fullmatch(r"[0-9]{4}", year):
+            raise ValueError(f"Expected a four-digit earnings year string, got {year!r}")
+        earnings[int(year)] = money(_decimal_string(amount))
+    return earnings
+
+
+def _optional_month(value: str | None) -> Month | None:
+    return None if value is None else Month.from_iso(value)
+
+
+def _optional_date(value: str | None) -> date | None:
+    return None if value is None else date.fromisoformat(value)
+
+
 def _projection_from_dict(value: dict | None, where: str) -> Projection | None:
     if value is None:
         return None
     value = _check_keys(value, _PROJECTION_KEYS, _PROJECTION_KEYS, where)
-    return Projection(ProjectionType[str(value["kind"]).upper()], _percent(value["percent"]), value["year"])
+    return Projection(ProjectionType[value["kind"].upper()], _percent(_decimal_string(value["percent"])), value["year"])
 
 
 def from_dict(value: dict) -> Case:
-    """Build a Case from to_dict's JSON form; unknown or missing keys fail."""
+    """Read to_dict's JSON types. Only null or omission can leave a date unset."""
     value = _check_keys(value, _CASE_KEYS, _CASE_REQUIRED, "case")
+    for field in ("family", "disability", "extra_records", "earnings_years"):
+        if value.get(field) is not None and not isinstance(value[field], list):
+            raise ValueError(f"{field} must be a JSON array")
     try:
         disability = [_check_keys(p, _DISABILITY_KEYS, {"onset", "entitlement", "waiting"}, "disability period")
                       for p in value.get("disability") or []]
         family = [_check_keys(m, _FAMILY_KEYS, {"bic", "birth_date", "entitlement"}, "family member")
                   for m in value.get("family") or []]
-        if not isinstance(value["earnings"], dict):
-            raise ValueError("earnings must be a JSON object of year: amount")
         years = value.get("earnings_years")
         return Case(
-            value["ssn"], date.fromisoformat(value["birth_date"]), value["sex"], BenefitType[str(value["benefit_type"]).upper()],
-            Month.from_iso(value["entitlement"]) if value.get("entitlement") else None,
-            {int(year): money(amount) for year, amount in value["earnings"].items()},
-            Month.from_iso(value["benefit_date"]) if value.get("benefit_date") else None,
-            date.fromisoformat(value["death_date"]) if value.get("death_date") else None,
-            tuple(DisabilityPeriod(date.fromisoformat(p["onset"]), Month.from_iso(p["entitlement"]), Month.from_iso(p["waiting"]), Month.from_iso(p["cessation"]) if p.get("cessation") else None, money(p.get("cessation_pia", 0)), money(p.get("cessation_mfb", 0))) for p in disability),
-            tuple(FamilyMember(m["bic"], date.fromisoformat(m["birth_date"]), Month.from_iso(m["entitlement"]), date.fromisoformat(m["onset"]) if m.get("onset") else None) for m in family),
+            value["ssn"], date.fromisoformat(value["birth_date"]), value["sex"], BenefitType[value["benefit_type"].upper()],
+            _optional_month(value.get("entitlement")), _earnings_from_dict(value["earnings"]),
+            _optional_month(value.get("benefit_date")), _optional_date(value.get("death_date")),
+            tuple(DisabilityPeriod(
+                date.fromisoformat(p["onset"]), Month.from_iso(p["entitlement"]), Month.from_iso(p["waiting"]),
+                _optional_month(p.get("cessation")), money(_decimal_string(p.get("cessation_pia", "0"))),
+                money(_decimal_string(p.get("cessation_mfb", "0"))),
+            ) for p in disability),
+            tuple(FamilyMember(m["bic"], date.fromisoformat(m["birth_date"]), Month.from_iso(m["entitlement"]),
+                               _optional_date(m.get("onset"))) for m in family),
             value.get("name", ""), tuple(value.get("extra_records") or ()),
             tuple(years) if years is not None else None,
             _projection_from_dict(value.get("backward_projection"), "backward_projection"),
             _projection_from_dict(value.get("forward_projection"), "forward_projection"),
         )
-    except (KeyError, TypeError, AttributeError) as error:
+    except (KeyError, TypeError, AttributeError, InvalidOperation) as error:
         raise ValueError(f"Invalid typed case field: {error!r}") from error
 
 
@@ -518,6 +549,14 @@ _FAMILY_TAIL = re.compile(r"^ (.) (.{2}) ([TF])$")
 KNOWN_OUTPUT_MESSAGES = ("Need annual pre-1951 earnings in prior case",)
 
 
+def _output_money(field: str) -> Decimal:
+    # anypiabdoc.cpp:157,286-289,319-324 and misc/genfile.cpp:33-41
+    # set fixed point, space padding, width eight and two decimal places.
+    if len(field) != 8 or not re.fullmatch(r" *(?:0|[1-9][0-9]*)\.[0-9]{2}", field):
+        raise ValueError(f"Expected a fixed-point benefit field, got {field!r}")
+    return Decimal(field)
+
+
 def parse_output(text: str) -> dict:
     """Parse the unmodified non-Statement savecase() output, including messages.
 
@@ -525,40 +564,41 @@ def parse_output(text: str) -> dict:
     handles adjacent amounts without whitespace. Granular insured-status
     results are absent from SSA's output and explicitly remain None.
 
-    Every line must be a benefit row or a known message that directly follows
-    a row. Anything else (a truncated or malformed row, a blank line, an
+    A single known message may follow the last benefit row of the case.
+    Anything else (a truncated or malformed row, a blank line, an
     unfinished last line) raises ValueError instead of becoming a message.
     """
     if text and not text.endswith("\n"):
         raise ValueError("Calculator output ends mid-line")
     benefits, messages = [], []
-    previous_was_row = False
     for number, line in enumerate(text.splitlines(), 1):
+        # savecase finishes the entire family loop before the one optional
+        # message (anypiabdoc.cpp:315-336).
+        if messages:
+            raise ValueError(f"Output line {number} follows the final calculator message")
         if line in KNOWN_OUTPUT_MESSAGES:
-            if not previous_was_row:
+            if not benefits:
                 raise ValueError(f"Output line {number}: message {line!r} does not follow a benefit row")
             messages.append(line)
-            previous_was_row = False
             continue
         head = _OUTPUT_HEAD.match(line)
         if not head:
             raise ValueError(f"Output line {number} is neither a benefit row nor a known calculator message: {line!r}")
         offset = head.end()
         try:
-            pia, mfb, amount = [money(line[offset + n * 8:offset + (n + 1) * 8].strip()) for n in range(3)]
+            pia, mfb, amount = [_output_money(line[offset + n * 8:offset + (n + 1) * 8]) for n in range(3)]
             tail = line[offset + 24:]
             primary = _PRIMARY_TAIL.fullmatch(tail)
             if primary:
                 row = {"role": "worker", "bic": "A ", "full_benefit": None, "benefit": str(amount), "age_years": int(primary[1]), "age_months": int(primary[2]), "method": primary[3], "insured": primary[4] == "T"}
             else:
-                rounded = money(tail[:8].strip())
+                rounded = _output_money(tail[:8])
                 family = _FAMILY_TAIL.fullmatch(tail[8:])
                 if not family:
                     raise ValueError("Unknown family output tail")
                 row = {"role": "family", "bic": family[2], "full_benefit": str(amount), "benefit": str(rounded), "method": family[1], "insured": family[3] == "T"}
             row.update({"ssn": head[1].replace("-", ""), "birth_date": _parse_date(head[2].replace("/", "")).isoformat(), "primary_insurance_amount": str(pia), "maximum_family_benefit": str(mfb)})
             benefits.append(row)
-            previous_was_row = True
         except Exception as error:
             raise ValueError(f"Could not parse calculator row {line!r}: {error}") from error
     amounts = {(row["primary_insurance_amount"], row["maximum_family_benefit"]) for row in benefits}
@@ -579,18 +619,24 @@ def check_beneficiaries(parsed: dict, expected: list[dict]) -> list[str]:
     """Problems that make one case's parsed output incomplete or inconsistent.
 
     Compares the rows' role, SSN, birth date and BIC, in order, with the
-    expected beneficiaries, and requires one PIA/MFB pair across the rows.
+    expected beneficiaries, and requires one PIA/MFB pair and insurance flag.
     """
     keys = ("role", "ssn", "birth_date", "bic")
     observed = [{key: row[key] for key in keys} for row in parsed["benefits"]]
     problems = []
+    if not observed:
+        return ["Calculator returned no benefit rows"]
     if observed != expected:
         missing = [row for row in expected if row not in observed]
         unexpected = [row for row in observed if row not in expected]
         problems.append(f"Benefit rows do not match the input's beneficiaries: expected {expected}, "
                         f"got {observed}; missing {missing}; unexpected {unexpected}")
-    if parsed["benefits"] and parsed["primary_insurance_amount"] is None:
+    if parsed["primary_insurance_amount"] is None:
         problems.append("Benefit rows disagree on the worker's PIA or MFB")
+    # anypiabdoc.cpp:260-268 computes insStat once, then writes it on
+    # the worker and every family row at lines 313 and 328.
+    if parsed["insured_status"]["combined"] is None:
+        problems.append("Benefit rows disagree on the worker's insured status")
     return problems
 
 

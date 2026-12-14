@@ -15,15 +15,23 @@ The open-source dynamic microsimulation model will compare its Social Security
 benefit code with this build case by case, so the tests check what reaches SSA
 and what comes back. The typed adapter in `cases.py` encodes each of SSA's 31
 example inputs to SSA's own record text byte for byte, and SSA returns the same
-output for the typed case as for the raw text. The runner reports a case as `ran`
-only when SSA's output holds one row for each beneficiary in the input, in order.
-The adapter rejects cessation fields that SSA's reader would skip and misspelled
-JSON keys.
+output for the typed case as for the raw text. The tests check 432 entered
+post-1950 earnings amounts against fresh reports, applying SSA's annual taxable
+maximum to each amount. The adapter rejects misspelled or repeated JSON keys,
+invalid dates, amounts of the wrong type, noncanonical earnings years and
+cessation fields that SSA's reader would skip.
+
+The runner clears `output` and `details.out` before each run. A case can be `ran`
+only with one row per beneficiary, in order, and a consistent PIA, MFB and
+insurance flag. If SSA exits 0 without rows, the runner reports `inconsistent`
+and the CLI exits 1. SSA exits 1 and 2 still mean `refused`.
 
 The build reproduces every documented field in 23 of the guide's 30 examples.
-Samples 1, 2, 5, 8, 10, 18 and 21 differ from the guide. The tests pin the values
-this build gives for each and fail on any other output. We have not found the
-cause. The source's compiled base year and Trustees Report year, 2025, trail the
+Samples 1, 2, 5, 8, 10, 18 and 21 differ from the guide. An expected failure
+requires both the pinned guide comparisons and the complete text of SSA's
+`output` file, including the MFB when the guide omits it. The tests check selected
+fields in `details.out` separately. We have not found the cause of the differences.
+The source's compiled base year and Trustees Report year, 2025, trail the
 guide's computation year, 2026. Changing only record 40's year to 2025 leaves the
 output of samples 1, 2, 5, 8 and 18 unchanged, but that field does not set the
 base year ([tests/fixtures/README.md](tests/fixtures/README.md)).

@@ -21,21 +21,23 @@ wrote it once from the record text, and the tests read it as committed.
   LF line endings, with a newline after the last record.
 - SSA's output for the typed case and for the raw text agree byte for byte, and
   so do their detailed reports apart from the run date.
-- SSA's detailed report must print each entered amount after 1950 at its year,
-  or a lower amount of at least $3,600 when the amount exceeds that year's
-  taxable maximum. The suite compares 432 years; 429 print exactly the entered
-  amount, and the other three print that year's maximum (1963 $4,800, 1968
-  $7,800, 2012 $110,100).
+- SSA's fresh detailed report must print the lesser of each entered post-1950
+  amount and that year's OASDI taxable maximum. The test transcribes the
+  1951–2025 portion of `AwbiDataNonFile::baseOasdiData` from
+  `vendor/oactobjs32/piadata/awbidtnf.cpp:48–68`. SSA prints the limited amount
+  in `piaout/OnePage.cpp:84–102,246–270`. Of 432 comparisons, 429 equal the
+  input. Sample 16 reaches the maximum in 1963 ($4,800) and 1968 ($7,800).
+  Sample 8 reaches it in 2012 ($110,100).
 - Dates, beneficiaries and earnings by year that the guide states for 14 samples
   match the typed cases.
 
 `known-differences.json` lists the guide examples this build does not reproduce:
-samples 1, 2, 5, 8, 10, 18 and 21. For each, it pins every value the test
-compares, including values that match the guide. `test_documented_example`
-passes when an example gives the guide's values, xfails only when the output
-equals that example's pinned values exactly, and fails on any other output. If a
-listed example starts to match the guide, the test passes and warns that the
-entry has gone stale.
+samples 1, 2, 5, 8, 10, 18 and 21. The `observed` field pins every guide
+comparison, including values that match. The `output` field records the full text
+of the batch output from the pinned build, including the final newline. Both must
+match exactly for `test_documented_example` to xfail. The detailed report has
+separate checks for selected fields. If a listed example starts to match the guide,
+the test passes and warns that the entry has gone stale.
 
 The pinned calculator source declares `BaseYearNonFile::YEAR = 2025` and
 `TR_YEAR = 2025` (`vendor/oactobjs32/include/BaseYearNonFile.h:30,36`), while

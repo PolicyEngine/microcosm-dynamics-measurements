@@ -86,6 +86,7 @@ def test_typed_case_gives_ssa_output_of_raw_case(key):
     assert typed["raw_output"] == raw["raw_output"]
     typed_details = (WORK / key / "typed/details.out").read_text()
     raw_details = (WORK / key / "raw/details.out").read_text()
+    assert typed_details.strip() and raw_details.strip(), "Empty details.out"
     assert without_report_date(typed_details) == without_report_date(raw_details)
 
 
@@ -136,18 +137,47 @@ def ssa_earnings(key: str) -> tuple[Case, dict[int, Decimal]]:
     return case, regular_earnings_table((WORK / key / "earnings/details.out").read_text(), case)
 
 
-@pytest.mark.parametrize("key", WITH_ENTERED_EARNINGS)
-def test_ssa_reads_typed_earnings_at_their_years(key):
-    """SSA's own reading of the typed encoder's records places each amount at its year."""
-    require_binary()
-    case, table = ssa_earnings(key)
+# Post-1950 portion of AwbiDataNonFile::baseOasdiData, in dollars.
+# vendor/oactobjs32/piadata/awbidtnf.cpp:48-68, five years per line from 1951.
+OASDI_MAXIMUM = dict(enumerate((
+    3600, 3600, 3600, 3600, 4200,
+    4200, 4200, 4200, 4800, 4800,
+    4800, 4800, 4800, 4800, 4800,
+    6600, 6600, 7800, 7800, 7800,
+    7800, 9000, 10800, 13200, 14100,
+    15300, 16500, 17700, 22900, 25900,
+    29700, 32400, 35700, 37800, 39600,
+    42000, 43800, 45000, 48000, 51300,
+    53400, 55500, 57600, 60600, 61200,
+    62700, 65400, 68400, 72600, 76200,
+    80400, 84900, 87000, 87900, 90000,
+    94200, 97500, 102000, 106800, 106800,
+    106800, 110100, 113700, 117000, 118500,
+    118500, 127200, 128400, 132900, 137700,
+    142800, 147000, 160200, 168600, 176100,
+), start=1951))
+
+
+def assert_earnings_echo(case: Case, table: dict[int, Decimal]) -> None:
     compared = [year for year in entered_type_years(case) if year >= 1951]
     assert compared, "no entered post-1950 year to compare"
     for year in compared:
-        printed, entered = table[year], case.earnings[year]
-        # Equal, or limited to that year's taxable maximum (never below $3,600,
-        # the 1951 maximum): only an amount above the maximum may print lower.
-        assert printed == entered or (Decimal("3600") <= printed < entered), (year, printed, entered)
+        expected = min(case.earnings[year], OASDI_MAXIMUM[year])
+        assert table[year] == expected, (year, table[year], expected)
+
+
+@pytest.mark.parametrize("key", WITH_ENTERED_EARNINGS)
+def test_ssa_reads_typed_earnings_at_their_years(key):
+    """SSA must print each entered amount at its year, capped at that year's maximum."""
+    require_binary()
+    assert_earnings_echo(*ssa_earnings(key))
+
+
+def test_sample_6_rejects_understated_1989_echo():
+    case = from_dict(TYPED["guide-6"])
+    assert case.earnings[1989] == Decimal("15050")
+    with pytest.raises(AssertionError, match="1989"):
+        assert_earnings_echo(case, {**case.earnings, 1989: Decimal("15000")})
 
 
 def test_earnings_check_compares_many_exact_years():

@@ -1,12 +1,9 @@
-"""Compare SSA's shipped examples to the guide, without adopting actuals as goldens.
+"""Compare SSA's shipped examples with the separately downloaded guide.
 
-The baseline is the separately downloaded guide, not a saved run of the port.
-An example passes only when every field the guide documents matches. Examples
-that do not reproduce the guide today are listed, with every compared value
-this pinned build gives, in fixtures/known-differences.json. Such an example
-is an expected failure only while its output equals those pinned values
-exactly; any other output fails. The cause of those differences is not
-established (see PROGRESS.md).
+Passing requires agreement on every field the guide documents. An expected
+failure requires both the pinned guide comparisons and the exact text of
+SSA's batch output, including fields absent from the guide. The detailed
+report supplies selected guide fields and has separate earnings checks.
 """
 from __future__ import annotations
 
@@ -108,7 +105,10 @@ def execute_example(number: int) -> dict:
     directory = WORK / f"sample-{number:02d}"
     expected_rows = expected_beneficiaries(from_dict(TYPED[f"guide-{number}"]))
     run = run_raw(INPUTS[number], BINARY, directory, timeout=120, expected=expected_rows)
-    details = (directory / "details.out").read_text() if (directory / "details.out").exists() else ""
+    report = directory / "details.out"
+    details = report.read_text() if report.exists() else ""
+    if run["status"] == "ran":
+        assert details.strip(), f"Missing or empty {report}"
     observed = observed_amounts(run, details)
     guide = guide_values(number)
     compared = {field: observed.get(field) for field in guide}
@@ -117,7 +117,7 @@ def execute_example(number: int) -> dict:
     result = {"number": number, "guide_pdf_page": GUIDE[number]["pdf_page"],
               "guide_computation_year": GUIDE[number]["computation_year"],
               "source_computation_year": 2025, "status": run["status"], "returncode": run["returncode"],
-              "guide": guide, "compared": compared, "different": different,
+              "guide": guide, "compared": compared, "different": different, "output": run["raw_output"],
               "observed_mapped_fields": observed, "calculator_messages": run["messages"],
               "reproduced": run["status"] == "ran" and not different,
               "known_difference": str(number) in KNOWN}
@@ -136,11 +136,35 @@ def test_example_inventory():
     assert all(item["computation_year"] == 2026 and item["expected"] for item in GUIDE.values())
 
 
+def test_sample_22_cannot_reuse_stale_details(monkeypatch, tmp_path):
+    """Replay good benefit rows without the report that establishes regular PIA."""
+    monkeypatch.setattr(sys.modules[__name__], "WORK", tmp_path)
+    directory = tmp_path / "sample-22"
+    directory.mkdir()
+    report = directory / "details.out"
+    report.write_text("      *Based on Child-Care Dropout Year Method\n"
+                      "         Wage-Indexed Formula Non-Freeze (1977 Act) PIA: 1,468.00\n"
+                      "         Child-Care Dropout Year Method PIA: 1,567.00\n")
+
+    def without_details(command, **kwargs):
+        (kwargs["cwd"] / "output").write_text(
+            "000-00-0022 01/15/1966 1567.00 2350.40 1567.00  33 and  0 months Y T\n")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", without_details)
+    with pytest.raises(AssertionError, match="details.out"):
+        execute_example(22)
+    assert not report.exists()
+
+
 def test_known_differences_table_is_well_formed():
-    """Each pinned entry pins every field the guide documents, and differs from it."""
+    """Each batch output belongs to its sample and the comparison differs from the guide."""
     assert set(KNOWN) <= {str(number) for number in GUIDE}
     for key, entry in KNOWN.items():
         guide = guide_values(int(key))
+        parsed = parse_output(entry["output"])
+        expected = expected_beneficiaries(from_dict(TYPED[f"guide-{key}"]))
+        assert check_beneficiaries(parsed, expected) == [], key
         assert set(entry["observed"]) == set(guide), key
         assert entry["differs_from_guide"] == sorted(field for field in guide if entry["observed"][field] != guide[field]), key
         assert entry["differs_from_guide"], key
@@ -148,7 +172,7 @@ def test_known_differences_table_is_well_formed():
 
 @pytest.mark.parametrize("number", range(1, 31), ids=lambda number: f"ssa-sample-{number}")
 def test_documented_example(number):
-    """Pass on the guide's values; xfail only on the exact pinned values."""
+    """Require both the pinned guide comparisons and the complete batch output to xfail."""
     require_binary()
     result = execute_example(number)
     assert result["status"] == "ran", result
@@ -159,6 +183,7 @@ def test_documented_example(number):
                 f"Sample {number} now reproduces the guide; remove it from known-differences.json"))
         return
     if pinned is not None and result["compared"] == pinned["observed"]:
+        assert result["output"] == pinned["output"]
         pytest.xfail(f"Pinned difference from the guide, cause unconfirmed: {json.dumps(result['different'])}")
     pytest.fail(f"Sample {number} matches neither the guide nor its pinned values: "
                 f"compared {json.dumps(result['compared'])}, guide {json.dumps(result['guide'])}, "
@@ -177,8 +202,8 @@ def test_embedded_source_example():
         pytest.skip("build.sh also links work/build/anypiatest, SSA's embedded sample")
     native = WORK / "embedded-source-sample"
     native.mkdir(parents=True, exist_ok=True)
-    if (native / "output").exists():
-        (native / "output").unlink()
+    (native / "output").unlink(missing_ok=True)
+    (native / "details.out").unlink(missing_ok=True)
     process = subprocess.run([str(SOURCE_BINARY)], input="", text=True, cwd=native, capture_output=True, timeout=120)
     (native / "stdout.log").write_text(process.stdout)
     (native / "stderr.log").write_text(process.stderr + f"\nEXIT_CODE={process.returncode}\n")

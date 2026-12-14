@@ -38,7 +38,7 @@ Changing only record 40's first field from 2026 to 2025 leaves SSA's output unch
 
 The separate embedded sample is run directly by compiling SSA's stock `main` without `ANYPIAB`, then compared to its exact batch-record translation. Both ran and agreed: PIA $1,939.00, MFB $3,394.10, worker benefit $1,939.00. There is no documented numeric baseline for that sample, so it is counted as execution, not independent reproduction.
 
-The table below records all guide comparisons. In sample 22 the child-care method sets the PIA, and the detailed report prints the guide's regular PIA, $1,468.00, on its `Wage-Indexed Formula Non-Freeze (1977 Act) PIA` line (`piaout/OnePage.cpp:145–184`). Taking that line for the regular PIA is our reading; with it, sample 22 reproduces all three of the guide's fields. Each differing example xfails only while its output equals its pinned values exactly, and any other output fails; none counts as a pass. `work/examples/` and `work/example-results.json` hold the observed and expected fields and the calculator messages.
+The table below records all guide comparisons. In sample 22 the child-care method sets the PIA, and the detailed report prints the guide's regular PIA, $1,468.00, on its `Wage-Indexed Formula Non-Freeze (1977 Act) PIA` line (`piaout/OnePage.cpp:145–184`). Taking that line for the regular PIA is our reading; with it, sample 22 reproduces all three of the guide's fields. Each differing example xfails only if the guide comparisons and the complete text of SSA's `output` file both match the pins. This includes fields such as sample 1's MFB that the guide omits. The tests check selected fields in `details.out` separately. None of the seven xfails counts as a pass. `work/examples/` and `work/example-results.json` hold the observed and expected fields and the calculator messages.
 
 | Guide sample | Result | Differences |
 |---|---|---|
@@ -82,13 +82,13 @@ The source archives lack the `.pia`/`.dat` sample files promised by the source p
 
 Completed. `FORMAT.md` describes the batch launch contract, fixed-width records, source lines, output fields, and supported subset. `cases.py` is standard library only: typed exact-cent earnings, birth/sex, entitlement/benefit dates, disability onset/waiting/cessation, death, and family members; single/batch serializers and parsers; typed JSON conversion; output parsing; and a seeded family generator. The typed subset also covers projection records 07/08, an entered earnings span wider than the entered amounts, and cases without earnings rows. Each of the 31 example inputs has a typed equivalent in `tests/fixtures/typed-examples.json` that writes SSA's records byte for byte. `from_dict` rejects unknown and missing keys, and `Case` rejects cessation fields on a current disability period, which SSA's reader skips. Granular insurance components remain JSON null because stock output does not expose them; combined eligibility is retained.
 
-Hypothesis round-trip properties and edge regressions pass, including decimal widths, paired disability records, record ordering, extra-record preservation, family indexing, and malformed output. Live integration passes. All 124 documentation source references were checked for existing files, and the format reference ranges were corrected after review. `work/cases-live-tests.log` records 14 passing tests before the final classification regressions; `work/cases-classification-tests.log` records **18 passed**, `EXIT_CODE=0`. SSA exit codes 1 and 2 count as refused; signals, unexpected exit codes, timeouts and parser failures count as crashed. The parser rejects any line that is neither a benefit row nor SSA's one known message.
+Hypothesis round-trip properties and edge regressions pass, including decimal widths, paired disability records, record ordering, extra-record preservation, family indexing, and malformed output. Live integration passes. All 124 documentation source references were checked for existing files, and the format reference ranges were corrected after review. `work/cases-live-tests.log` records 14 passing tests before the final classification regressions; `work/cases-classification-tests.log` records **18 passed**, `EXIT_CODE=0`. SSA exit codes 1 and 2 count as refused; signals, unexpected exit codes, timeouts and parser failures count as crashed. The parser requires eight-column fixed-point benefit amounts with two decimals. SSA's one known message can appear only once after all rows. See FORMAT.md for the source references.
 
 ## Task 7 — Runner and generated cases
 
-Completed. `run_cases.py` writes one input and executes the locally built binary in each isolated case directory, preserving calculator output/stdout/stderr and messages. It emits one JSON line per case with the inputs, PIA, MFB, each benefit, and available insurance results. It reports one of four statuses. `ran` means the output holds exactly the beneficiary rows the typed inputs imply, with one PIA and MFB. `refused` covers SSA's exit codes 1 and 2 and output without rows. `inconsistent` covers a missing, extra, reordered or relabelled row, or rows that disagree on PIA or MFB. `crashed` covers signals, timeouts and output the parser rejects. Uninsured results still count as runs, and the runner exits nonzero when any case crashed or is inconsistent. Six review checks exercised normal, refused, empty-output, signal, malformed-output and timeout paths.
+Completed. `run_cases.py` clears `output` and `details.out`, writes one input and executes the locally built binary in each isolated case directory. It keeps the new calculator output, stdout, stderr and messages. It emits one JSON line per case with the inputs, PIA, MFB, each benefit, and available insurance results. It reports one of four statuses. `ran` means the output holds exactly the beneficiary rows the typed inputs imply, with one PIA, MFB and combined insurance flag. `refused` covers SSA's exit codes 1 and 2. `inconsistent` covers exit 0 with empty or missing output, a missing, extra, reordered or relabelled row, or rows that disagree on PIA, MFB or insurance. `crashed` covers signals, timeouts and output the parser rejects. Uninsured results still count as runs, and the runner exits nonzero when any case crashed or is inconsistent. Six review checks exercised normal, refused, empty-output, signal, malformed-output and timeout paths.
 
-The four-status runner reran the same 1,000 cases (`work/generated-r1.log`, which ends `EXIT_CODE=0`). The prescribed `uv run` could not resolve pytest offline from the workspace cache (see Final verification), so the rerun used that cache's environment interpreter:
+The four-status runner reran the same 1,000 cases (`work/generated-r1.log`, which ends `EXIT_CODE=0`). The prescribed `uv run` could not resolve pytest offline from the workspace cache (see Earlier verification), so the rerun used that cache's environment interpreter:
 
 ```sh
 anypia/work/uv-cache/environments-v2/c8e260da98483292/27266a99771571d6/bin/python \
@@ -105,11 +105,31 @@ anypia/work/uv-cache/environments-v2/c8e260da98483292/27266a99771571d6/bin/pytho
 
 Each case's stock output is byte-identical to the first run's (`work/generated.jsonl`, from `uv run --with pytest --with hypothesis anypia/run_cases.py --count 1000 --seed 0 --output anypia/work/generated.jsonl`), although survivor cases now send record 03 as `032000000`, as SSA's own writer does. `work/generated-r1/summary.json` and `work/generated-r1.jsonl` hold the rerun's results. The runner now checks every row against the typed inputs itself; for the first run, a separate audit checked the same 1,853 rows, their identifiers, PIA/MFB availability and combined insured flags (`work/generated-audit.log`, `EXIT_CODE=0`). These ordinary families use historical dates to avoid forecast assumptions; acceptance is measured, and this run does not establish coverage of all historical/statutory branches.
 
-## Final verification
+## Round 2 verification
 
-Final combined pytest result: **223 passed, 7 xfailed**, 0 failed, 0 skipped (`work/fix-r1/suite-final.log`, `EXIT_CODE=0`). The seven expected failures are the pinned differences above; none is a reproduction. Before this round's fixes the suite gave 41 passed, 8 xfailed and 1 failed: `test_seed_reproduces_three_family_types` exceeded Hypothesis's 200 ms deadline on its first, uncached call (`work/fix-r1/baseline-suite.log`). That test now sets `deadline=None`.
+The one-worker suite went from **223 passed, 7 xfailed** at `b609bb3` to
+**264 passed, 7 xfailed** with no failures or skips. Both runs exited 0
+(`work/fix-r2/baseline.log` and `work/fix-r2/suite-final.log`). Disabling the
+cache provider gives one warning about the `cache_dir` setting on both runs.
 
-The prescribed offline command fails in this workspace: `uv run --offline` reports that pytest is not in the cache (`work/fix-r1/uv-final-attempt.log`); an earlier attempt pinned to `pytest==9.2.0` and `hypothesis==6.170.15` failed the same way. We infer, without confirming it, that uv 0.12.13 cannot read the index that uv 0.11.7 wrote into `work/uv-cache`. The counts above come from that cache's own environment (Python 3.15.2, pytest 9.2.0, Hypothesis 6.170.15), run from the repository root with the same arguments:
+The JSONL reader now rejects repeated keys. The adapter rejects malformed
+dates, non-string amounts and percentages, noncanonical earnings keys and
+invalid array types. An exit of 0 without rows fails the CLI. The guide and
+earnings checks require fresh reports. All 432 entered post-1950 amounts match
+the lesser of the input and the year's taxable maximum. The 75 annual maxima
+match `vendor/oactobjs32/piadata/awbidtnf.cpp:48–68`. Only sample 8 in 2012 and
+sample 16 in 1963 and 1968 exceed those maxima.
+
+The scratch probes caught every round-two fault and the six round-one
+mutations. `work/fix-r2/RESULTS.md` lists the tests and results. The seven
+guide differences remain unexplained.
+
+## Earlier verification
+
+Round 1 ended with **223 passed, 7 xfailed** (`work/fix-r1/suite-final.log`).
+Before round 1 the suite gave 41 passed, 8 xfailed and 1 failed. `test_seed_reproduces_three_family_types` exceeded Hypothesis's 200 ms deadline on its first, uncached call (`work/fix-r1/baseline-suite.log`). That test now sets `deadline=None`.
+
+During round 1 the prescribed offline command failed in this workspace. `uv run --offline` reports that pytest is not in the cache (`work/fix-r1/uv-final-attempt.log`); an earlier attempt pinned to `pytest==9.2.0` and `hypothesis==6.170.15` failed the same way. We infer, without confirming it, that uv 0.12.13 cannot read the index that uv 0.11.7 wrote into `work/uv-cache`. Both review rounds used that cache's own environment (Python 3.15.2, pytest 9.2.0, Hypothesis 6.170.15) and ran the suite from the repository root with the same arguments.
 
 ```sh
 UV_CACHE_DIR="$PWD/anypia/work/uv-cache" \

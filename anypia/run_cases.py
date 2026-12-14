@@ -21,6 +21,16 @@ except ImportError:
 STATUSES = ("ran", "refused", "inconsistent", "crashed")
 
 
+def _unique_object(pairs: list[tuple[str, object]]) -> dict:
+    """Reject duplicate keys before json.loads can discard an earnings amount."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON key: {key!r}")
+        result[key] = value
+    return result
+
+
 def run_raw(text: str, binary: Path, workdir: Path, timeout: float = 60,
             expected: list[dict] | None = None) -> dict:
     """Run one raw case in an isolated directory; never execute bundled binaries.
@@ -42,8 +52,10 @@ def run_raw(text: str, binary: Path, workdir: Path, timeout: float = 60,
     input_path = workdir / "case.pia"
     output_path = workdir / "output"
     input_path.write_text(text, encoding="ascii")
-    if output_path.exists():
-        output_path.unlink()  # do not mistake a prior run's output for a result
+    # anypiabdoc.cpp:140-157 opens both files. A reused directory must
+    # supply no evidence of its previous run, even if this run writes neither.
+    output_path.unlink(missing_ok=True)
+    (workdir / "details.out").unlink(missing_ok=True)
     crashed, message = False, None
     try:
         process = subprocess.run([str(binary)], input="case\n", cwd=workdir,
@@ -70,15 +82,12 @@ def run_raw(text: str, binary: Path, workdir: Path, timeout: float = 60,
     except ValueError as error:
         result = parse_output("")
         crashed, message = True, f"Output parser error: {error}"
-    # A normal process with no benefit output is refused, including the case
-    # where SSA prints its error only on stderr. An uninsured T/F result is a
-    # successfully run case, not a refused case. Rows that do not match the
-    # input's beneficiaries (one missing, extra, reordered or relabelled) make
-    # the case inconsistent: a partial result is never reported as ran.
+    # A successful calculation must include every beneficiary row,
+    # even when the worker is uninsured.
     problems = check_beneficiaries(result, expected)
     if crashed:
         status = "crashed"
-    elif returncode in (1, 2) or not result["benefits"]:
+    elif returncode in (1, 2):
         status = "refused"
     elif problems:
         status = "inconsistent"
@@ -117,7 +126,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.count < 0 or args.timeout <= 0:
         parser.error("Count must be nonnegative and timeout positive")
     if args.input:
-        cases = [from_dict(json.loads(line)) for line in args.input.read_text().splitlines() if line.strip()]
+        cases = [from_dict(json.loads(line, object_pairs_hook=_unique_object))
+                 for line in args.input.read_text().splitlines() if line.strip()]
     else:
         cases = generate_cases(args.count, args.seed)
     counts: Counter[str] = Counter()

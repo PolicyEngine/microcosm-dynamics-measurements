@@ -9,7 +9,9 @@ ignored by git and are recreated by `fetch.sh` and `build.sh`.
 The build defines `ANYPIAB` and `ONEBIGFILE`. In a working directory containing
 `case.pia`, send `case\n` on stdin. The program changes the supplied extension to
 `.pia`, reads records until another record `01` or EOF, and writes `output` in the
-working directory. It overwrites that file. Its input buffer is only 80 characters,
+working directory. With `DETAILS`, SSA also writes `details.out` for non-Statement
+cases (`vendor/anypiab/anypiabdoc.cpp:140–157,220–227`). The runner removes both
+files before each launch. SSA reads the file stem into an 80-character buffer,
 so use a short local stem. Source: `vendor/anypiab/anypiabdoc.cpp:137–175` and
 `:188–245`. No arguments carry case values. Without `ONEBIGFILE` the alternate
 source configuration accepts a list of file stems; the Python runner works with
@@ -22,8 +24,8 @@ codes. Our runner, not SSA, assigns four statuses:
 | Status | When |
 | --- | --- |
 | **ran** | Exit 0, and the benefit rows match the input's beneficiaries exactly |
-| **refused** | Exit 1 or 2, or exit 0 with no benefit row |
-| **inconsistent** | Exit 0 with rows that differ from the input's beneficiaries: a row missing, extra or out of order, a different role, BIC, birth date or SSN, or rows that disagree on the worker's PIA or MFB |
+| **refused** | SSA exit 1 or 2 |
+| **inconsistent** | Exit 0 with missing or empty output, a missing, extra or misplaced row, a different role, BIC, birth date or SSN, or rows that disagree on PIA, MFB or combined insurance |
 | **crashed** | Any other exit, a signal, a timeout, or an output line the parser cannot read |
 
 The input's beneficiaries are the rows `savecase()` writes for it
@@ -121,13 +123,22 @@ supports additional partial disability/date encodings, which the adapter rejects
 `from_dict` rejects unknown keys at every level (case, disability period, family
 member, projection) and missing required keys, so a misspelled optional key such
 as `benefit_data` fails instead of leaving `benefit_date` at its default.
+Only omission or JSON `null` leaves an optional date unset. Earnings, cessation
+amounts and projection percentages are decimal strings. Span and projection years
+are integers. Earnings keys must be four ASCII digits, so `"01978"` cannot replace
+`"1978"` when the adapter converts years to integers. The JSONL reader rejects
+repeated keys before building a dictionary. Family, disability and extra records
+use arrays.
 
 ## Output
 
 For retirement/disability there is one worker row followed by zero or more family
 rows. Survivors have family rows only. Every row begins `SSS-SS-SSSS MM/DD/YYYY`.
 The next fields use width 8, fixed point with two decimals, and can abut without
-whitespace. Source: `vendor/anypiab/anypiabdoc.cpp:283–328`.
+whitespace. The output stream uses fixed point (`vendor/anypiab/anypiabdoc.cpp:157`
+and `vendor/oactobjs32/misc/genfile.cpp:33–41`). The worker and family rows use
+space padding and two decimals (`anypiabdoc.cpp:286–289,319–324`). The parser
+rejects exponents and values with a different number of decimal places.
 
 | Row | Following fields |
 | --- | --- |
@@ -137,20 +148,22 @@ whitespace. Source: `vendor/anypiab/anypiabdoc.cpp:283–328`.
 The primary row does not output a BIC; the adapter labels it `A ` based on its
 worker role. No AME/AIME columns are enabled in this build. The only other line
 `savecase()` writes is `Need annual pre-1951 earnings in prior case`, after a case's
-rows (`anypiabdoc.cpp:331–336`); errors go to stderr. `parse_output` keeps that line
-as a message and raises `ValueError` on any other line, including a row with a
-truncated SSN, a blank line, a message before any row and an unfinished last line.
+rows (`anypiabdoc.cpp:315–336`). Errors go to stderr. `parse_output` accepts that
+message once at the end of a case. It raises `ValueError` on an unexpected line,
+a truncated SSN, a blank line, a message before or between rows, or an unfinished
+last line.
 Statement output has a different layout and is outside `parse_output`'s supported
 domain.
 
 The final insurance flag is a combined condition constructed in
-`anypiabdoc.cpp:258–267`: some fully/totalization status codes set `F`, and a
+`anypiabdoc.cpp:260–268`. Some fully/totalization status codes set `F`, and a
 disability case additionally requires disability-insured status. Distinct fully,
 currently, and disability-insured values **are not printed**. `nonins()` and
 `disinsout()` calls are commented out (`:217–219`). JSON therefore emits
 `insured_status.combined` and leaves `fully`, `currently`, and `disability` null.
 Those nulls mean unavailable from this output, never uninsured. All family rows
-repeat the same worker insurance flag. See `COVERAGE.md` for calculation coverage.
+repeat the worker insurance flag (`anypiabdoc.cpp:313,328`). The runner rejects
+disagreement within a case. See `COVERAGE.md` for calculation coverage.
 
 ## Python use and reproducible checks
 
@@ -168,7 +181,8 @@ and otherwise reads them from its input with `loads`.
 `tests/fixtures/typed-examples.json` holds a typed case for each of SSA's 31
 example inputs. The tests check that each encodes to SSA's record text byte for
 byte and decodes from it, that SSA returns the same output for both, and that
-SSA's detailed report prints each entered amount at its year.
+SSA's fresh detailed report prints each entered post-1950 amount at its year,
+capped at the OASDI taxable maximum (`vendor/oactobjs32/piadata/awbidtnf.cpp:48–68`).
 
 ```sh
 HYPOTHESIS_STORAGE_DIRECTORY=$PWD/anypia/work/hypothesis \
