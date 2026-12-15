@@ -31,10 +31,17 @@ codes. Our runner, not SSA, assigns four statuses:
 The input's beneficiaries are the rows `savecase()` writes for it
 (`vendor/anypiab/anypiabdoc.cpp:283–329`): one worker row unless the case is a
 survivor family, then one row per family record, in input order.
-`cases.expected_beneficiaries` derives them from a typed case. An uninsured `F`
-result still counts as ran. `run_cases.py` exits nonzero when any case crashed or
-came back inconsistent. JSON results and per-case work directories keep the full
-stdout, stderr and output.
+`cases.expected_beneficiaries` derives them from a typed case. `run_cases.py`
+exits nonzero when any case crashed or came back inconsistent. JSON results and
+per-case work directories keep the full stdout, stderr and output.
+
+An uninsured `F` result counts as ran unless SSA prints `nan`. SSA divides by the
+family's total benefit when it applies the family maximum
+(`vendor/oactobjs32/include/piacal.h:205–207,219–221`). When the worker's PIA and
+that total are both zero, SSA exits 0 and prints `nan` as the benefit of each
+family member who counts toward the maximum. The harness reports the case as
+crashed and names the line. SSA leaves a member whose BIC ends in 6 out of the
+maximum (`include/bic.h:100`), so a family of only such members still runs.
 
 Each CLI or example-suite run writes a fresh `run-id` in its work directory
 (`work/examples` for the suite). Compare the `run_id` on every JSON result,
