@@ -242,9 +242,12 @@ def test_cli_requires_rows_on_success(monkeypatch, tmp_path, returncode, write_e
     code = run_cases.main(["--count", "1", "--binary", sys.executable,
                            "--work-dir", str(tmp_path), "--output", str(output)])
     result = json.loads(output.read_text())
+    run_id = run_cases.current_run_id(tmp_path)
+    run_cases.require_run(result, run_id)
     assert (result["status"], code) == (status, exit_code)
     assert result["returncode"] == returncode
-    assert json.loads((tmp_path / "summary.json").read_text())[status] == 1
+    summary = json.loads((tmp_path / "summary.json").read_text())
+    assert run_cases.require_run(summary, run_id)[status] == 1
 
 
 @pytest.mark.skipif(not BINARY.exists(), reason="Build source first")

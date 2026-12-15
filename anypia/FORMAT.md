@@ -36,6 +36,15 @@ result still counts as ran. `run_cases.py` exits nonzero when any case crashed o
 came back inconsistent. JSON results and per-case work directories keep the full
 stdout, stderr and output.
 
+Each CLI or example-suite run writes a fresh `run-id` in its work directory
+(`work/examples` for the suite). Compare the `run_id` on every JSON result,
+comparison and summary with that marker. The Markdown report includes the
+same ID in a comment. A missing or different ID invalidates the evidence.
+SSA files have a `run-id` beside them so their contents stay unchanged.
+An interrupted CLI stream can contain partial results. Only a matching
+`summary.json` establishes completion. The example reporter requires all
+31 comparisons from one run.
+
 ## Records
 
 Each line starts with a two-column decimal record number, conventionally zero
@@ -47,8 +56,11 @@ The wire format uses `MMDDYYYY` for full dates and `MMYYYY` for month/year
 (`vendor/oactobjs32/misc/DateFormatter.cpp:75–78,187,193–196`).
 `dumps` ends each record with a line feed (LF). SSA checks EOF immediately
 after reading a line and can skip an unterminated last record
-(`piaread.cpp:83–85`). `run_raw` rejects it before launch, even when the
-caller supplies `expected`.
+(`piaread.cpp:83–85`). Under [the contract](CONTRACT.md#3-before-launch),
+`loads`, `loads_many` and `run_raw` require the typed serialization byte for
+byte after converting CRLF to LF. No final LF is added. Other separators,
+alternative numeric spellings and padding changes in typed fields fail with
+`ValueError` before launch, even with explicit `expected`. SSA receives LF.
 
 Positions below are **one-based within the payload after the two-digit record
 number**, inclusive. The adapter supports the following records as typed fields.
@@ -129,7 +141,8 @@ as `benefit_data` fails instead of leaving `benefit_date` at its default.
 Only omission or JSON `null` leaves an optional date unset. Birth, death and
 onset dates require an explicit day. The adapter accepts `1930-01-15` and
 `19300115`, and ISO week dates with a weekday (`1930-W03-3` or `1930W033`).
-It rejects `1930-W03` and `1930W03` because neither specifies a day.
+These four forms must match the whole string using ASCII digits. The adapter
+rejects trailing characters and week-only dates such as `1930-W03` and `1930W03`.
 
 When present, `family`, `disability`, `extra_records` and `earnings_years` must
 be JSON arrays. Explicit `null` fails. The required `earnings` field is an
@@ -141,8 +154,9 @@ dictionary.
 Earnings, cessation amounts and projection percentages are decimal strings.
 They require ASCII digits before the optional decimal point and at least one
 digit after a point. The adapter rejects a leading point (`.50`), leading plus
-sign (`+12.34`), trailing point (`1.`) and exponents. Values must be exact
-multiples of 0.01. Only percentages may have a minus sign. Signed money,
+sign (`+12.34`), trailing point (`1.`), underscores, exponents and any
+trailing characters. Values must be exact multiples of 0.01. Only percentages
+may have a minus sign. Signed money,
 including `-0.00`, fails input validation.
 
 ## Output
@@ -162,9 +176,12 @@ exponents and values with a different number of decimal places.
 | Worker | PIA, MFB, rounded worker benefit; space; fixed-width age text; space; one-character computation method; space; combined insurance `T`/`F` |
 | Family | Worker PIA, worker MFB, full auxiliary/survivor benefit, rounded auxiliary/survivor benefit; space; one-character method; space; two-character BIC; space; combined insurance `T`/`F` |
 
-The worker age has 0–11 months (`vendor/oactobjs32/misc/age.cpp:51–54,83–88`).
+Worker years use at least three columns and fit an unsigned 16-bit integer.
+Months use two columns, range from 0 to 11 and take a padded singular at 1
+(`vendor/oactobjs32/misc/age.cpp:51–54,83–88`, `include/age.h:31–34`).
 Both row types require a method code emitted by `piadata/Pifc.cpp:24–75`,
-including the blank code.
+including the blank code. Only a widow(er) can have method `W`. Within a
+case all other rows must share a method ([contract §4](CONTRACT.md#4-limits-of-the-evidence)).
 
 The primary row does not output a BIC; the adapter labels it `A ` based on its
 worker role. No AME/AIME columns are enabled in this build. The only other line
@@ -201,8 +218,9 @@ and otherwise reads them from its input with `loads`.
 
 `tests/fixtures/typed-examples.json` holds a typed case for each of SSA's 31
 example inputs. The tests check that each encodes to SSA's record text byte for
-byte and decodes from it, that SSA returns the same output for both, and that
-SSA's fresh detailed report prints each entered post-1950 amount at its year,
+byte and decodes from it, that SSA returns byte-identical output for both
+(including line endings), and that SSA's fresh detailed report prints each
+entered post-1950 amount at its year,
 capped at the OASDI taxable maximum (`vendor/oactobjs32/piadata/awbidtnf.cpp:48–68`).
 
 ```sh

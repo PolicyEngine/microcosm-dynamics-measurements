@@ -3,6 +3,10 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from anypia.run_cases import current_run_id, require_run
 
 
 def clear_summary(work: Path) -> None:
@@ -14,10 +18,16 @@ def clear_summary(work: Path) -> None:
 def main() -> None:
     work = Path(__file__).resolve().parents[1] / "work"
     clear_summary(work)
-    results = [json.loads((work / "examples" / f"sample-{number:02d}" / "comparison.json").read_text())
-               for number in range(1, 31)]
-    embedded = json.loads((work / "examples/embedded-source-sample/comparison.json").read_text())
+    root = work / "examples"
+    run_id = current_run_id(root)
+
+    def comparison(name: str) -> dict:
+        return require_run(json.loads((root / name / "comparison.json").read_text()), run_id)
+
+    results = [comparison(f"sample-{number:02d}") for number in range(1, 31)]
+    embedded = comparison("embedded-source-sample")
     summary = {
+        "run_id": run_id,
         "all_distinct_examples": 31,
         "guide_examples": 30,
         "status": {status: sum(result["status"] == status for result in results)
@@ -30,8 +40,9 @@ def main() -> None:
         "embedded_source_example": embedded,
         "results": results,
     }
+    require_run(summary, current_run_id(root))
     (work / "example-results.json").write_text(json.dumps(summary, indent=2) + "\n")
-    table = ["| Guide sample | Result | Differences |",
+    table = [f"<!-- run_id={run_id} -->", "", "| Guide sample | Result | Differences |",
              "|---|---|---|"]
     for result in results:
         if result["status"] != "ran":

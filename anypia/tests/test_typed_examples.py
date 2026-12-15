@@ -13,7 +13,6 @@ from __future__ import annotations
 from copy import deepcopy
 from datetime import date
 from decimal import Decimal
-import functools
 import json
 import os
 from pathlib import Path
@@ -27,7 +26,7 @@ ANYPIA = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ANYPIA.parent))
 from anypia.cases import (BenefitType, Case, DisabilityPeriod, Month, dumps, expected_beneficiaries,
                           from_dict, loads, to_dict)
-from anypia.run_cases import run_case, run_raw
+from anypia.run_cases import current_run_id, read_artifact, require_run, run_case, run_raw
 
 FIXTURES = Path(__file__).parent / "fixtures"
 TYPED = json.loads((FIXTURES / "typed-examples.json").read_text())
@@ -37,11 +36,14 @@ WORK = ANYPIA / "work/typed-examples"
 
 def raw_examples() -> dict[str, str]:
     """SSA's record text, one LF-terminated case per example; no other normalization."""
+    def records(name: str) -> str:
+        return (FIXTURES / name).read_bytes().replace(b"\r\n", b"\n").decode("ascii")
+
     raw = {}
-    for case in re.split(r"(?m)(?=^01)", (FIXTURES / "batch-examples.pia").read_text()):
-        if case.strip():
-            raw[f"guide-{int(re.search(r'(?mi)^16Sample (\d+)\s*$', case)[1])}"] = case.rstrip() + "\n"
-    raw["embedded-source-sample"] = (FIXTURES / "embedded-source-sample.pia").read_text()
+    for case in re.split(r"(?m)(?=^01)", records("batch-examples.pia")):
+        if case:
+            raw[f"guide-{int(re.search(r'(?mi)^16Sample (\d+)\s*$', case)[1])}"] = case
+    raw["embedded-source-sample"] = records("embedded-source-sample.pia")
     return raw
 
 
@@ -162,10 +164,12 @@ def test_typed_case_gives_ssa_output_of_raw_case(key):
     case = from_dict(TYPED[key])
     typed = run_case(case, BINARY, WORK / key / "typed", timeout=120)
     raw = run_raw(RAW[key], BINARY, WORK / key / "raw", timeout=120, expected=expected_beneficiaries(case))
+    require_run(typed, current_run_id(WORK / key / "typed"))
+    require_run(raw, current_run_id(WORK / key / "raw"))
     assert typed["status"] == raw["status"] == "ran", (typed["messages"], raw["messages"])
     assert typed["raw_output"] == raw["raw_output"]
-    typed_details = (WORK / key / "typed/details.out").read_text()
-    raw_details = (WORK / key / "raw/details.out").read_text()
+    typed_details = read_artifact(WORK / key / "typed/details.out", typed["run_id"])
+    raw_details = read_artifact(WORK / key / "raw/details.out", raw["run_id"])
     assert typed_details.strip() and raw_details.strip(), "Empty details.out"
     assert without_report_date(typed_details) == without_report_date(raw_details)
 
@@ -179,7 +183,9 @@ def regular_earnings_table(details: str, case: Case) -> dict[int, Decimal]:
     """
     section = details.split("R E G U L A R   E A R N I N G S", 1)[1]
     section = re.split(r"Dividend:|I N D E X E D|\n\s*\n\s*Eff\.", section, maxsplit=1)[0]
-    lines = [re.findall(r"(\d{2})\s+([\d,]+\.\d{2})(?=\s|$)", line) for line in section.splitlines()]
+    # CONTRACT §4: PageOut groups integral digits in threes (NumPunct.h:26).
+    entry = r"(?<!\S)([0-9]{2})\s+([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})(?=\s|$)"
+    lines = [re.findall(entry, line) for line in section.splitlines()]
     lines = [tokens for tokens in lines if tokens]
     has_pre_1951_total = bool(lines) and len(lines[0]) == 1 and lines[0][0][0] == "50"
     if has_pre_1951_total:
@@ -208,13 +214,19 @@ def entered_type_years(case: Case) -> list[int]:
 WITH_ENTERED_EARNINGS = [key for key in KEYS if TYPED[key]["earnings"]]
 
 
-@functools.cache
-def ssa_earnings(key: str) -> tuple[Case, dict[int, Decimal]]:
-    """Run the typed case once and return SSA's printed earnings by year."""
+def earnings_report(key: str) -> tuple[Case, str]:
+    """Read only the report just produced for this case."""
     case = from_dict(TYPED[key])
-    result = run_case(case, BINARY, WORK / key / "earnings", timeout=120)
+    directory = WORK / key / "earnings"
+    result = run_case(case, BINARY, directory, timeout=120)
+    require_run(result, current_run_id(directory))
     assert result["status"] == "ran", result["messages"]
-    return case, regular_earnings_table((WORK / key / "earnings/details.out").read_text(), case)
+    return case, read_artifact(directory / "details.out", result["run_id"])
+
+
+def ssa_earnings(key: str) -> tuple[Case, dict[int, Decimal]]:
+    case, details = earnings_report(key)
+    return case, regular_earnings_table(details, case)
 
 
 # Post-1950 portion of AwbiDataNonFile::baseOasdiData, in dollars.
@@ -263,9 +275,9 @@ def test_sample_6_rejects_understated_1989_echo():
 @pytest.mark.parametrize("bad", ["4,800.009", "4,800.00E1"])
 def test_sample_16_rejects_malformed_1963_echo(bad):
     require_binary()
-    case, table = ssa_earnings("guide-16")
+    case, details = earnings_report("guide-16")
+    table = regular_earnings_table(details, case)
     assert table[1963] == Decimal("4800.00")
-    details = (WORK / "guide-16/earnings/details.out").read_text()
     assert "63   4,800.00" in details
     with pytest.raises(AssertionError):
         regular_earnings_table(details.replace("63   4,800.00", "63   " + bad), case)

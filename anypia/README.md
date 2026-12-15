@@ -4,6 +4,7 @@ This builds SSA's public Detailed Calculator source with Apple clang, without
 its graphical interface. Credit: **Social Security Administration, Actuarial
 Services**; see [LICENCE-NOTES.md](LICENCE-NOTES.md).
 
+[CONTRACT.md](CONTRACT.md) defines the supported inputs and what a result proves.
 [PROGRESS.md](PROGRESS.md) records the measured results and example differences.
 [COVERAGE.md](COVERAGE.md) maps source arithmetic to batch outputs, including
 rules the batch path does not apply. Successful execution does not certify all
@@ -28,9 +29,10 @@ and the CLI exits 1. SSA exits 1 and 2 still mean `refused`.
 
 The build reproduces every documented field in 23 of the guide's 30 examples.
 Samples 1, 2, 5, 8, 10, 18 and 21 differ from the guide. An expected failure
-requires both the pinned guide comparisons and the complete text of SSA's
-`output` file, including the MFB when the guide omits it. The tests check selected
-fields in `details.out` separately. We have not found the cause of the differences.
+requires both the pinned guide comparisons and every byte of SSA's
+`output` file, including line endings and the MFB when the guide omits it.
+The tests check selected fields in `details.out` separately. We have not
+found the cause of the differences.
 The source's compiled base year and Trustees Report year, 2025, trail the
 guide's computation year, 2026. Changing only record 40's year to 2025 leaves the
 output of samples 1, 2, 5, 8 and 18 unchanged, but that field does not set the

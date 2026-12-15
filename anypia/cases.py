@@ -70,6 +70,8 @@ class Month:
 
 
 def money(value: Decimal | str | int) -> Decimal:
+    if isinstance(value, str):
+        _decimal_string(value)
     try:
         amount = Decimal(value)
     except (InvalidOperation, TypeError, ValueError) as error:
@@ -80,6 +82,8 @@ def money(value: Decimal | str | int) -> Decimal:
 
 
 def _percent(value: Decimal | str | int) -> Decimal:
+    if isinstance(value, str):
+        _decimal_string(value)
     try:
         amount = Decimal(value)
     except (InvalidOperation, TypeError, ValueError) as error:
@@ -321,12 +325,17 @@ def dumps(case: Case) -> str:
 
 
 def loads(text: str) -> Case:
-    """Parse one case in the typed subset; preserve other records verbatim.
+    """Accept exactly one serialization, allowing CRLF for LF (CONTRACT §3)."""
+    if not isinstance(text, str) or not text.endswith("\n"):
+        raise ValueError("The final record must end with a line feed (LF)")
+    text = text.replace("\r\n", "\n")
+    case = _parse_case(text)
+    if dumps(case) != text:
+        raise ValueError("Noncanonical calculator input: records differ from the typed serialization")
+    return case
 
-    Records that SSA would read but skip, such as cessation fields on a
-    current disability period, fail rather than vanish. Multi-case files use
-    loads_many.
-    """
+
+def _parse_case(text: str) -> Case:
     lines = text.splitlines()
     if not lines or not lines[0].startswith("01") or any(not line for line in lines):
         raise ValueError("A case must start with record 01 and contain no blank records")
@@ -406,14 +415,8 @@ def dumps_many(cases: Iterable[Case]) -> str:
 
 
 def loads_many(text: str) -> list[Case]:
-    groups: list[list[str]] = []
-    for line in text.splitlines():
-        if line.startswith("01"):
-            groups.append([])
-        if not groups:
-            raise ValueError("Expected initial record 01")
-        groups[-1].append(line)
-    return [loads("\n".join(group) + "\n") for group in groups]
+    # Preserve the original separators and final terminator for the same gate.
+    return [loads(group) for group in re.split(r"(?m)(?=^01)", text) if group]
 
 
 def _projection_dict(projection: Projection | None) -> dict | None:
@@ -484,8 +487,10 @@ def _optional_month(value: str | None) -> Month | None:
 
 
 def _full_date(value: str, field: str) -> date:
-    # date.fromisoformat defaults a missing ISO weekday to Monday.
-    if not isinstance(value, str) or re.fullmatch(r"[0-9]{4}-?W[0-9]{2}", value):
+    # fromisoformat can supply a weekday or ignore suffixes on compact dates.
+    if not isinstance(value, str) or not re.fullmatch(
+        r"[0-9]{4}(?:-[0-9]{2}-[0-9]{2}|[0-9]{4}|-W[0-9]{2}-[0-9]|W[0-9]{3})", value
+    ):
         raise ValueError(f"{field} requires a date with an explicit day, got {value!r}")
     return date.fromisoformat(value)
 
@@ -601,11 +606,15 @@ def parse_output(text: str) -> dict:
             amount, offset = _output_money(line, offset)
             primary = _PRIMARY_TAIL.fullmatch(line[offset:])
             if primary:
-                months = int(primary[2])
+                years, months = int(primary[1]), int(primary[2])
                 if months > 11:  # misc/age.cpp:51-54,83-88
                     raise ValueError(f"Worker age months outside 0..11: {months}")
+                unit = "month " if months == 1 else "months"
+                tail = f" {years:3} and {months:2} {unit} {primary[3]} {primary[4]}"
+                if years > 65535 or primary[0] != tail:  # CONTRACT §4, Age
+                    raise ValueError("Invalid fixed-width worker age")
                 row = {"role": "worker", "bic": "A ", "full_benefit": None, "benefit": amount,
-                       "age_years": int(primary[1]), "age_months": months,
+                       "age_years": years, "age_months": months,
                        "method": primary[3], "insured": primary[4] == "T"}
             else:
                 rounded, offset = _output_money(line, offset)
@@ -616,6 +625,8 @@ def parse_output(text: str) -> dict:
                        "method": family[1], "insured": family[3] == "T"}
             if row["method"] not in _METHOD_CODES:
                 raise ValueError(f"Unknown calculation method {row['method']!r}")
+            if row["method"] == "W" and row["bic"][0] not in "DW":
+                raise ValueError("Only a widow(er) can have calculation method W")
             row.update({"ssn": head[1].replace("-", ""), "birth_date": _parse_date(head[2].replace("/", "")).isoformat(),
                         "primary_insurance_amount": pia, "maximum_family_benefit": mfb})
             benefits.append(row)
@@ -657,6 +668,9 @@ def check_beneficiaries(parsed: dict, expected: list[dict]) -> list[str]:
     # the worker and every family row at lines 313 and 328.
     if parsed["insured_status"]["combined"] is None:
         problems.append("Benefit rows disagree on the worker's insured status")
+    # CONTRACT §4: piaCal3 copies one worker method, then overrides some widows.
+    if len({row["method"] for row in parsed["benefits"] if row["method"] != "W"}) > 1:
+        problems.append("Benefit rows disagree on the worker's calculation method")
     return problems
 
 

@@ -32,8 +32,10 @@ The batch driver calls `calculate2`, `reindWidCalAll` and `piaCal3` before
 That function calls the base calculation and then `piaCal`
 (`D/PiaCalLC.cpp:527-538`). `D/PiaCalLC.cpp:416-512` constructs the applicable
 methods, calls each method's `calculate()`, then calls `piaCal1` and `piaCal2`.
-`D/piacal.cpp:63,109,298-330` selects the greatest PIA and the corresponding
-MFB, using the wage-indexed MFB for the reindexed widow method.
+`D/piacal.cpp:63,109,298-330` selects the highest worker PIA and its MFB.
+The batch path adds reindexed widow(er) methods to a separate list later
+(`B/anypiabdoc.cpp:212-215`, `D/PiaCalLC.cpp:443-512,555-567`). They cannot
+trigger the worker selection branch in `D/piacal.cpp:325-326`.
 
 Stock output fields used below are actual members written by
 `B/anypiabdoc.cpp:258-328`:
@@ -74,14 +76,14 @@ PIA can instead be reflected in her benefit and `PIFC=W`.
 | Later old-start family maximum | computed | `D/oldstart.cpp:242-248` uses the wage-indexed MFB formula for the 1977 old-start branch; `:250-277` obtains old-table MFB otherwise. `D/oldpia.cpp:107-122,135-137,166-177` extends MFB and applies historical increases. | MFB |
 | PIA-table / new-start family maximum | computed | `D/PiaTable.cpp:125-138` evaluates the historical table, saves `mfbsub`, and handles totalized table MFB; actual extension/COLA arithmetic is `D/oldpia.cpp:107-122,135-137,166-177`. | MFB |
 | Transitional guarantee family maximum | computed | `D/TransGuar.cpp:113-121` computes the four-bracket MFB from transitional eligibility PIA and applies COLAs. | MFB |
-| Special minimum family maximum | computed | `D/SpecMin.cpp:123-144` retrieves the date-specific special-minimum MFB, or uses old-table MFB for pre-1977 cases; `D/piaparms.cpp:735-740` initializes the modern table at 150% of special-minimum PIA. | MFB |
+| Special minimum family maximum | computed | For benefit dates before January 1979, including 1977 and 1978, SSA uses the old PIA table for the MFB. From January 1979 it uses the date-specific special-minimum MFB (`D/SpecMin.cpp:116-144`, `D/piaparms.cpp:78`). The projection starts at 150% of the special-minimum PIA, rounded (`D/piaparms.cpp:163,735-740`). | MFB |
 | Frozen minimum family maximum | computed | `D/FrozMin.cpp:106-107` starts with $122 PIA/$183 MFB, and `:83-84` increases MFB by the applicable COLAs. | MFB |
 | Child-care dropout family maximum | computed | `D/ChildCareCalc.cpp:129-133` derives MFB brackets from the child-care PIA, sums them via `mfbCal`, and applies COLAs. Disability cases then receive the DI maximum override in `D/piacal.cpp:81-87`. | MFB |
 | Disability guarantee family maximum | computed | `D/DibGuar.cpp:110-118` takes supplied cessation MFB, determines conversion, and applies COLAs; `:183-207` converts a DI maximum to the retirement/survivor formula when applicable using deconverted PIA and MFB brackets. | MFB |
 | Non-freeze wage-indexed family maximum | computed | `D/WageIndNonFreeze.cpp:169-180` projects brackets using non-freeze eligibility and computes/increases MFB; `D/piacal.cpp:89-96` applies the non-freeze DI cap for disability cases. | MFB |
 | Totalization family maximum | computed | `D/WageInd.cpp:151-161` prorates PIA, deconverts it, then computes MFB from the prorated eligibility PIA; analogous old-start branch `D/oldstart.cpp:239-248`; old-table totalized MFB `D/PiaTable.cpp:134-138` → `D/oldpia.cpp:198-218`. | MFB; this is not a separately printed unprorated MFB |
 | Disability family maximum (1980 amendments) | computed | `D/PiaMethod.cpp:441-463` computes 85% of AIME, caps at 150% of PIA and floors at PIA; `:399-408` applies COLAs and floors again at payable-date PIA. `D/piacal.cpp:66-109` applies it for qualifying DI cases, including child-care/non-freeze candidates, before MFB selection. | MFB |
-| Family maximum when reindexed widow PIA wins | computed | `D/piacal.cpp:205-221` substitutes reindexed widow full benefit but applies the ordinary worker MFB; `:322-330` keeps the wage-indexed MFB if a reindexed-widow PIA is the selected method. Reindexing does not create an independent larger widow MFB. | MFB; family full benefit/family benefit |
+| Family maximum when reindexed widow PIA wins | computed | A higher reindexed PIA changes the widow(er)'s full benefit and method code. SSA retains the worker's selected MFB for the family, including when the disability guarantee wins for the worker (`D/piacal.cpp:198-221,298-330`, `D/PiaCalLC.cpp:492-497,555-567`, `B/anypiabdoc.cpp:315-328`). | MFB; family full benefit/family benefit |
 | Family-maximum allocation to auxiliary/survivor amounts | computed | `H/piacal.h:205-221` uses `(MFB-PIA)/auxiliary_total` in life cases and `MFB/survivor_total` in death cases. `D/piacal.cpp:1772-1790` clamps the ratio to [0,1], multiplies eligible full benefits, and leaves exempt BICs unreduced; invoked at `:217-221`. | family benefit; full benefit remains before allocation |
 | Fully insured status | computed | `D/piacal.cpp:1914-1946` derives required QCs as elapsed years minus freeze years bounded to 6–40; `:2285-2329` compares earned QCs, with totalization/deemed/transitional branches. `:740-749` invokes and saves the result. | Combined insured only; native `piaData.finsCode.isFullyInsured()` is not a separate stock field |
 | Currently insured status | computed | `D/piacal.cpp:2053-2065` accumulates QCs in a 13-quarter period; `:2300-2302,2318-2329` tests for at least 6 and distinguishes full/current combinations. `:1519-1527` performs the calculation on the batch path. | Combined insured only; currently-only survivor can print `T`; native `finsCode.isCurrentlyInsured()` is not separately emitted |
