@@ -1,0 +1,91 @@
+{
+  "description": "These examples differ from the guide for unconfirmed reasons. An xfail requires exact agreement on the guide comparisons and the entire batch output, including the final newline.",
+  "build": "SSA source pinned in SOURCES.tsv, compiled by build.sh; source base year 2025, guide computation year 2026",
+  "examples": {
+    "1": {
+      "guide_pdf_page": 65,
+      "observed": {
+        "PIA": "4982.40",
+        "MBA": "4982.00"
+      },
+      "differs_from_guide": [
+        "MBA",
+        "PIA"
+      ],
+      "output": "000-00-0001 01/15/1965 4982.40 8720.10 4982.00  67 and  0 months L T\n"
+    },
+    "2": {
+      "guide_pdf_page": 65,
+      "observed": {
+        "PIA": "4063.30",
+        "MBA": "4063.00"
+      },
+      "differs_from_guide": [
+        "MBA",
+        "PIA"
+      ],
+      "output": "000-00-0002 01/15/1965 4063.30 7111.00 4063.00  67 and  0 months L T\n"
+    },
+    "5": {
+      "guide_pdf_page": 66,
+      "observed": {
+        "regular PIA": "440.40",
+        "re-indexed widow(er) guarantee PIA": "478.20",
+        "MBA": "341.00"
+      },
+      "differs_from_guide": [
+        "re-indexed widow(er) guarantee PIA",
+        "regular PIA"
+      ],
+      "output": "000-00-0005 09/10/1970  440.40  660.80  478.20  341.00 W D  T\n"
+    },
+    "8": {
+      "guide_pdf_page": 67,
+      "observed": {
+        "PIA": "12474.60",
+        "MBA": "12474.00"
+      },
+      "differs_from_guide": [
+        "MBA",
+        "PIA"
+      ],
+      "output": "000-00-0008 01/15/199012474.6021831.5012474.00  67 and  0 months L T\n"
+    },
+    "10": {
+      "guide_pdf_page": 68,
+      "observed": {
+        "PIA": "1492.30",
+        "MBA": "1050.00"
+      },
+      "differs_from_guide": [
+        "MBA",
+        "PIA"
+      ],
+      "output": "000-00-0010 01/29/1974 1492.30 2238.40 1050.00  62 and  1 month  K T\n"
+    },
+    "18": {
+      "guide_pdf_page": 70,
+      "observed": {
+        "PIA": "3383.80",
+        "MBA": "4195.00"
+      },
+      "differs_from_guide": [
+        "MBA",
+        "PIA"
+      ],
+      "output": "000-00-0018 03/10/1962 3383.80 5922.50 4195.00  88 and  1 month  L T\n"
+    },
+    "21": {
+      "guide_pdf_page": 72,
+      "observed": {
+        "PIA": "3714.00",
+        "MBA": "3714.00"
+      },
+      "differs_from_guide": [
+        "MBA",
+        "PIA"
+      ],
+      "output": "000-00-0021 01/15/1988 3714.00 5571.00 3714.00  45 and  6 months L T\n"
+    }
+  }
+}
