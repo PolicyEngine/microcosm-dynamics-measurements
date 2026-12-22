@@ -1,0 +1,134 @@
+{
+  "bucket": "disagreed",
+  "cause": "original_cola+reindexed",
+  "checks": {
+    "eligibility": 1992,
+    "expected": {
+      "aime": 248,
+      "benchmark": 1992,
+      "divisor": 408
+    },
+    "index_witness": true,
+    "indexed_years": 5,
+    "mismatches": {},
+    "observed_or_inferred": {
+      "aime": 248,
+      "benchmark": 1992,
+      "divisor": 408,
+      "factor": "0.00000"
+    }
+  },
+  "differences": [
+    "0.full",
+    "0.paid",
+    "maximum",
+    "pia"
+  ],
+  "family": "survivor",
+  "kind": "survivor",
+  "limits": [
+    "Agreement covers benefit amounts. It does not verify every step our code took. An error that changes no amount for a family can go undetected for that family.",
+    "SSA's printed regular earnings are not compared with the input file."
+  ],
+  "messages": [],
+  "methods": [
+    "W"
+  ],
+  "ours": {
+    "0.full": "270.80",
+    "0.paid": "193.00",
+    "insured": true,
+    "maximum": "406.70",
+    "pia": "270.80"
+  },
+  "person": {
+    "benefit": "2000-02-01",
+    "birth": "1931-01-02",
+    "claim": "2000-02-01",
+    "death": "1992-02-01",
+    "earnings": {
+      "1989": 50000,
+      "1990": 60000
+    },
+    "onset": null,
+    "relatives": [
+      {
+        "birth": "1940-02-02",
+        "onset": null,
+        "relationship": "widow",
+        "start": "2000-02-01"
+      }
+    ],
+    "sex": "female"
+  },
+  "raw_output": "999-99-9999 02/02/1940  270.50  406.30  273.50  195.00 W D  T\n",
+  "run_id": "dece64caed8945cf95ea4a7e08f0775c",
+  "shrink_attempts": 16,
+  "source": "survivor-148",
+  "ssa": {
+    "0.full": "273.50",
+    "0.paid": "195.00",
+    "insured": true,
+    "maximum": "406.30",
+    "pia": "270.50"
+  },
+  "status": "ran",
+  "trials": {
+    "original_cola": {
+      "ours": {
+        "0.full": "270.50",
+        "0.paid": "193.00",
+        "insured": true,
+        "maximum": "406.30",
+        "pia": "270.50"
+      },
+      "ssa": {
+        "0.full": "273.50",
+        "0.paid": "195.00",
+        "insured": true,
+        "maximum": "406.30",
+        "pia": "270.50"
+      }
+    },
+    "original_cola+reindexed": {
+      "ours": {
+        "0.full": "270.50",
+        "0.paid": "193.00",
+        "insured": true,
+        "maximum": "406.30",
+        "pia": "270.50"
+      },
+      "ssa": {
+        "0.full": "270.50",
+        "0.paid": "193.00",
+        "insured": true,
+        "maximum": "406.30",
+        "pia": "270.50"
+      }
+    },
+    "reindexed": {
+      "ours": {
+        "0.full": "270.80",
+        "0.paid": "193.00",
+        "insured": true,
+        "maximum": "406.70",
+        "pia": "270.80"
+      },
+      "ssa": {
+        "0.full": "270.50",
+        "0.paid": "193.00",
+        "insured": true,
+        "maximum": "406.30",
+        "pia": "270.50"
+      }
+    }
+  },
+  "wage_only": {
+    "0.full": "270.50",
+    "0.paid": "193.00",
+    "insured": true,
+    "maximum": "406.30",
+    "pia": "270.50"
+  },
+  "why_pair": "SSA uses 2.4% for December 1999 before July 2001, our history has 2.5%. SSA used a higher reindexed widow(er) benefit on a survivor row."
+}

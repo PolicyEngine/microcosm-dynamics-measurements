@@ -1,0 +1,107 @@
+{
+  "bucket": "disagreed",
+  "cause": "original_cola",
+  "checks": {
+    "eligibility": 1997,
+    "expected": {
+      "age": 783,
+      "aime": 639,
+      "benchmark": 1997,
+      "divisor": 420,
+      "early_and_delayed": [
+        24,
+        0
+      ],
+      "factor": "0.86667"
+    },
+    "index_witness": true,
+    "indexed_years": 15,
+    "mismatches": {},
+    "observed_or_inferred": {
+      "age": 783,
+      "aime": 639,
+      "benchmark": 1997,
+      "divisor": 420,
+      "early_and_delayed": [
+        24,
+        0
+      ],
+      "factor": "0.86667"
+    }
+  },
+  "differences": [
+    "maximum",
+    "pia",
+    "worker"
+  ],
+  "family": "retired",
+  "kind": "retirement",
+  "limits": [
+    "Agreement covers benefit amounts. It does not verify every step our code took. An error that changes no amount for a family can go undetected for that family.",
+    "SSA's printed regular earnings are not compared with the input file."
+  ],
+  "messages": [],
+  "methods": [
+    "L"
+  ],
+  "ours": {
+    "insured": true,
+    "maximum": "744.50",
+    "pia": "496.40",
+    "worker": "430.00"
+  },
+  "person": {
+    "benefit": "2000-04-01",
+    "birth": "1935-01-02",
+    "claim": "1998-01-01",
+    "death": null,
+    "earnings": {
+      "1988": 30000,
+      "1989": 20000,
+      "1990": 40000,
+      "1991": 20000,
+      "1992": 40000,
+      "1993": 30000,
+      "1994": 20000,
+      "1995": 10000,
+      "1996": 20000,
+      "1997": 10000
+    },
+    "onset": null,
+    "relatives": [],
+    "sex": "female"
+  },
+  "raw_output": "999-99-9999 01/02/1935  495.90  743.80  429.00  65 and  3 months L T\n",
+  "run_id": "dece64caed8945cf95ea4a7e08f0775c",
+  "shrink_attempts": 39,
+  "source": "retired-87",
+  "ssa": {
+    "insured": true,
+    "maximum": "743.80",
+    "pia": "495.90",
+    "worker": "429.00"
+  },
+  "status": "ran",
+  "trials": {
+    "original_cola": {
+      "ours": {
+        "insured": true,
+        "maximum": "743.80",
+        "pia": "495.90",
+        "worker": "429.00"
+      },
+      "ssa": {
+        "insured": true,
+        "maximum": "743.80",
+        "pia": "495.90",
+        "worker": "429.00"
+      }
+    }
+  },
+  "wage_only": {
+    "insured": true,
+    "maximum": "743.80",
+    "pia": "495.90",
+    "worker": "429.00"
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "bucket": "disagreed",
+  "cause": "small_increase",
+  "checks": {
+    "eligibility": 1996,
+    "expected": {
+      "age": 757,
+      "aime": 771,
+      "benchmark": 1996,
+      "divisor": 420,
+      "early_and_delayed": [
+        35,
+        0
+      ],
+      "factor": "0.80556"
+    },
+    "index_witness": true,
+    "indexed_years": 15,
+    "mismatches": {},
+    "observed_or_inferred": {
+      "age": 757,
+      "aime": 771,
+      "benchmark": 1996,
+      "divisor": 420,
+      "early_and_delayed": [
+        35,
+        0
+      ],
+      "factor": "0.80556"
+    }
+  },
+  "differences": [
+    "recomputed"
+  ],
+  "family": "recompute",
+  "kind": "retirement",
+  "limits": [
+    "Agreement covers benefit amounts. It does not verify every step our code took. An error that changes no amount for a family can go undetected for that family.",
+    "SSA's printed regular earnings are not compared with the input file."
+  ],
+  "messages": [],
+  "methods": [
+    "L"
+  ],
+  "ours": {
+    "insured": true,
+    "pia": "525.40",
+    "recomputed": "524.90"
+  },
+  "person": {
+    "benefit": "1998-01-01",
+    "birth": "1935-01-01",
+    "claim": "1997-01-01",
+    "death": null,
+    "earnings": {
+      "1987": 10000,
+      "1988": 7000,
+      "1989": 40000,
+      "1990": 40000,
+      "1991": 10000,
+      "1992": 70000,
+      "1993": 50000,
+      "1994": 20000,
+      "1995": 10000,
+      "1996": 60000,
+      "1997": 500
+    },
+    "onset": null,
+    "relatives": [],
+    "sex": "female"
+  },
+  "raw_output": "999-99-9999 01/01/1935  525.40  788.00  423.00  63 and  1 month  L T\n",
+  "run_id": "dece64caed8945cf95ea4a7e08f0775c",
+  "shrink_attempts": 42,
+  "source": "recompute-14",
+  "ssa": {
+    "insured": true,
+    "pia": "525.40",
+    "recomputed": "525.40"
+  },
+  "status": "ran",
+  "trials": {
+    "small_increase": {
+      "ours": {
+        "insured": true,
+        "pia": "525.40",
+        "recomputed": "525.40"
+      },
+      "ssa": {
+        "insured": true,
+        "pia": "525.40",
+        "recomputed": "525.40"
+      }
+    }
+  },
+  "wage_only": {
+    "insured": true,
+    "pia": "525.40",
+    "recomputed": "525.40"
+  }
+}

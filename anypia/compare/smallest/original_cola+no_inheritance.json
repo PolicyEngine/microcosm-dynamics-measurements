@@ -1,0 +1,142 @@
+{
+  "bucket": "disagreed",
+  "cause": "original_cola+no_inheritance",
+  "checks": {
+    "eligibility": 1994,
+    "expected": {
+      "aime": 637,
+      "benchmark": 1994,
+      "divisor": 420
+    },
+    "index_witness": true,
+    "indexed_years": 15,
+    "mismatches": {},
+    "observed_or_inferred": {
+      "aime": 637,
+      "benchmark": 1994,
+      "divisor": 420,
+      "factor": "0.00000"
+    }
+  },
+  "differences": [
+    "0.full",
+    "0.paid",
+    "maximum",
+    "pia"
+  ],
+  "family": "survivor",
+  "kind": "survivor",
+  "limits": [
+    "Agreement covers benefit amounts. It does not verify every step our code took. An error that changes no amount for a family can go undetected for that family.",
+    "SSA's printed regular earnings are not compared with the input file."
+  ],
+  "messages": [],
+  "methods": [
+    "L"
+  ],
+  "ours": {
+    "0.full": "532.90",
+    "0.paid": "381.00",
+    "insured": true,
+    "maximum": "773.80",
+    "pia": "515.80"
+  },
+  "person": {
+    "benefit": "1999-12-01",
+    "birth": "1932-01-02",
+    "claim": "1999-06-01",
+    "death": "1998-06-01",
+    "earnings": {
+      "1988": 5000,
+      "1989": 50000,
+      "1990": 30000,
+      "1991": 50000,
+      "1992": 30000,
+      "1993": 10000,
+      "1994": 40000,
+      "1995": 9000,
+      "1996": 2900,
+      "1997": 30000
+    },
+    "onset": null,
+    "relatives": [
+      {
+        "birth": "1945-06-01",
+        "onset": "1998-10-01",
+        "relationship": "disabled_widow",
+        "start": "1999-06-01"
+      }
+    ],
+    "sex": "female"
+  },
+  "raw_output": "999-99-9999 06/01/1945  515.30  773.10  515.30  368.00 L W  T\n",
+  "run_id": "dece64caed8945cf95ea4a7e08f0775c",
+  "shrink_attempts": 50,
+  "source": "survivor-128",
+  "ssa": {
+    "0.full": "515.30",
+    "0.paid": "368.00",
+    "insured": true,
+    "maximum": "773.10",
+    "pia": "515.30"
+  },
+  "status": "ran",
+  "trials": {
+    "no_inheritance": {
+      "ours": {
+        "0.full": "515.80",
+        "0.paid": "368.00",
+        "insured": true,
+        "maximum": "773.80",
+        "pia": "515.80"
+      },
+      "ssa": {
+        "0.full": "515.30",
+        "0.paid": "368.00",
+        "insured": true,
+        "maximum": "773.10",
+        "pia": "515.30"
+      }
+    },
+    "original_cola": {
+      "ours": {
+        "0.full": "532.40",
+        "0.paid": "380.00",
+        "insured": true,
+        "maximum": "773.10",
+        "pia": "515.30"
+      },
+      "ssa": {
+        "0.full": "515.30",
+        "0.paid": "368.00",
+        "insured": true,
+        "maximum": "773.10",
+        "pia": "515.30"
+      }
+    },
+    "original_cola+no_inheritance": {
+      "ours": {
+        "0.full": "515.30",
+        "0.paid": "368.00",
+        "insured": true,
+        "maximum": "773.10",
+        "pia": "515.30"
+      },
+      "ssa": {
+        "0.full": "515.30",
+        "0.paid": "368.00",
+        "insured": true,
+        "maximum": "773.10",
+        "pia": "515.30"
+      }
+    }
+  },
+  "wage_only": {
+    "0.full": "515.30",
+    "0.paid": "368.00",
+    "insured": true,
+    "maximum": "773.10",
+    "pia": "515.30"
+  },
+  "why_pair": "SSA uses 2.4% for December 1999 before July 2001, our history has 2.5%. The batch survivor calculation omits the deceased worker\u2019s delayed credits."
+}

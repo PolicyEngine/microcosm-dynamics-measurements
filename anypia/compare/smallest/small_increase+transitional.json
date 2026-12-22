@@ -1,0 +1,125 @@
+{
+  "bucket": "disagreed",
+  "cause": "small_increase+transitional",
+  "checks": {
+    "eligibility": 1983,
+    "expected": {
+      "age": 756,
+      "aime": 357,
+      "benchmark": 1983,
+      "divisor": 324,
+      "early_and_delayed": [
+        36,
+        0
+      ],
+      "factor": "0.80000"
+    },
+    "index_witness": true,
+    "indexed_years": 15,
+    "mismatches": {},
+    "observed_or_inferred": {
+      "age": 756,
+      "aime": 357,
+      "benchmark": 1983,
+      "divisor": 324,
+      "early_and_delayed": [
+        36,
+        0
+      ],
+      "factor": "0.80000"
+    }
+  },
+  "differences": [
+    "pia",
+    "recomputed"
+  ],
+  "family": "recompute",
+  "kind": "retirement",
+  "limits": [
+    "Agreement covers benefit amounts. It does not verify every step our code took. An error that changes no amount for a family can go undetected for that family.",
+    "SSA's printed regular earnings are not compared with the input file."
+  ],
+  "messages": [],
+  "methods": [
+    "N"
+  ],
+  "ours": {
+    "insured": true,
+    "pia": "270.60",
+    "recomputed": "270.30"
+  },
+  "person": {
+    "benefit": "1984-01-01",
+    "birth": "1921-01-02",
+    "claim": "1983-01-01",
+    "death": null,
+    "earnings": {
+      "1975": 8000,
+      "1976": 7000,
+      "1977": 10000,
+      "1978": 10000,
+      "1979": 20000,
+      "1980": 10000,
+      "1981": 20000,
+      "1982": 10000,
+      "1983": 500
+    },
+    "onset": null,
+    "relatives": [],
+    "sex": "female"
+  },
+  "raw_output": "999-99-9999 01/02/1921  284.70  427.00  227.00  63 and  0 months N T\n",
+  "run_id": "dece64caed8945cf95ea4a7e08f0775c",
+  "shrink_attempts": 37,
+  "source": "recompute-41",
+  "ssa": {
+    "insured": true,
+    "pia": "284.70",
+    "recomputed": "284.70"
+  },
+  "status": "ran",
+  "trials": {
+    "small_increase": {
+      "ours": {
+        "insured": true,
+        "pia": "270.60",
+        "recomputed": "270.60"
+      },
+      "ssa": {
+        "insured": true,
+        "pia": "284.70",
+        "recomputed": "284.70"
+      }
+    },
+    "small_increase+transitional": {
+      "ours": {
+        "insured": true,
+        "pia": "270.60",
+        "recomputed": "270.60"
+      },
+      "ssa": {
+        "insured": true,
+        "pia": "270.60",
+        "recomputed": "270.60"
+      }
+    },
+    "transitional": {
+      "ours": {
+        "insured": true,
+        "pia": "270.60",
+        "recomputed": "270.30"
+      },
+      "ssa": {
+        "insured": true,
+        "pia": "270.60",
+        "recomputed": "270.60"
+      }
+    }
+  },
+  "wage_only": {
+    "insured": true,
+    "pia": "270.60",
+    "recomputed": "270.60"
+  },
+  "why_pair": "SSA calculates afresh while the annual fold declines increases below $1. SSA selected the transitional guarantee for the worker."
+}

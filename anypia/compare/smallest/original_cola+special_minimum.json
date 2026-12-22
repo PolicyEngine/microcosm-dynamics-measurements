@@ -1,0 +1,153 @@
+{
+  "bucket": "disagreed",
+  "cause": "original_cola+special_minimum",
+  "checks": {
+    "eligibility": 1987,
+    "expected": {
+      "age": 908,
+      "aime": 442,
+      "benchmark": 1987,
+      "divisor": 372,
+      "early_and_delayed": [
+        0,
+        0
+      ],
+      "factor": "1.00000"
+    },
+    "index_witness": true,
+    "indexed_years": 30,
+    "mismatches": {},
+    "observed_or_inferred": {
+      "age": 908,
+      "aime": 442,
+      "benchmark": 1987,
+      "divisor": 372,
+      "early_and_delayed": [
+        0,
+        0
+      ],
+      "factor": "1.00000"
+    }
+  },
+  "differences": [
+    "maximum",
+    "pia",
+    "worker"
+  ],
+  "family": "retired_family",
+  "kind": "retirement",
+  "limits": [
+    "Agreement covers benefit amounts. It does not verify every step our code took. An error that changes no amount for a family can go undetected for that family.",
+    "SSA's printed regular earnings are not compared with the input file."
+  ],
+  "messages": [],
+  "methods": [
+    "C"
+  ],
+  "ours": {
+    "insured": true,
+    "maximum": "725.70",
+    "pia": "483.40",
+    "worker": "483.00"
+  },
+  "person": {
+    "benefit": "2000-09-01",
+    "birth": "1925-01-02",
+    "claim": "1990-01-01",
+    "death": null,
+    "earnings": {
+      "1956": 1090,
+      "1957": 1090,
+      "1958": 1090,
+      "1959": 1240,
+      "1960": 1240,
+      "1961": 1240,
+      "1962": 1240,
+      "1963": 1240,
+      "1964": 1240,
+      "1965": 1240,
+      "1966": 1710,
+      "1967": 1710,
+      "1968": 2000,
+      "1969": 2000,
+      "1970": 2000,
+      "1971": 2000,
+      "1972": 2340,
+      "1973": 2800,
+      "1974": 3430,
+      "1975": 3660,
+      "1976": 3970,
+      "1977": 4290,
+      "1978": 4600,
+      "1979": 5000,
+      "1980": 6000,
+      "1981": 7000,
+      "1982": 8000
+    },
+    "onset": null,
+    "relatives": [],
+    "sex": "male"
+  },
+  "raw_output": "999-99-9999 01/02/1925  493.50  741.00  493.00  75 and  8 months C T\n",
+  "run_id": "dece64caed8945cf95ea4a7e08f0775c",
+  "shrink_attempts": 123,
+  "source": "retired_family-77",
+  "ssa": {
+    "insured": true,
+    "maximum": "741.00",
+    "pia": "493.50",
+    "worker": "493.00"
+  },
+  "status": "ran",
+  "trials": {
+    "original_cola": {
+      "ours": {
+        "insured": true,
+        "maximum": "724.90",
+        "pia": "483.00",
+        "worker": "483.00"
+      },
+      "ssa": {
+        "insured": true,
+        "maximum": "741.00",
+        "pia": "493.50",
+        "worker": "493.00"
+      }
+    },
+    "original_cola+special_minimum": {
+      "ours": {
+        "insured": true,
+        "maximum": "724.90",
+        "pia": "483.00",
+        "worker": "483.00"
+      },
+      "ssa": {
+        "insured": true,
+        "maximum": "724.90",
+        "pia": "483.00",
+        "worker": "483.00"
+      }
+    },
+    "special_minimum": {
+      "ours": {
+        "insured": true,
+        "maximum": "725.70",
+        "pia": "483.40",
+        "worker": "483.00"
+      },
+      "ssa": {
+        "insured": true,
+        "maximum": "724.90",
+        "pia": "483.00",
+        "worker": "483.00"
+      }
+    }
+  },
+  "wage_only": {
+    "insured": true,
+    "maximum": "724.90",
+    "pia": "483.00",
+    "worker": "483.00"
+  },
+  "why_pair": "SSA uses 2.4% for December 1999 before July 2001, our history has 2.5%. SSA selected the special minimum instead of the ordinary wage-indexed formula."
+}
