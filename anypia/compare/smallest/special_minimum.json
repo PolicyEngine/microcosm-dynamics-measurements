@@ -1,0 +1,123 @@
+{
+  "bucket": "disagreed",
+  "cause": "special_minimum",
+  "checks": {
+    "eligibility": 1985,
+    "expected": {
+      "age": 745,
+      "aime": 405,
+      "benchmark": 1985,
+      "divisor": 348,
+      "early_and_delayed": [
+        36,
+        0
+      ],
+      "factor": "0.80000"
+    },
+    "index_witness": true,
+    "indexed_years": 35,
+    "mismatches": {},
+    "observed_or_inferred": {
+      "age": 745,
+      "aime": 405,
+      "benchmark": 1985,
+      "divisor": 348,
+      "early_and_delayed": [
+        36,
+        0
+      ],
+      "factor": "0.80000"
+    }
+  },
+  "differences": [
+    "maximum",
+    "pia",
+    "worker"
+  ],
+  "family": "retired",
+  "kind": "retirement",
+  "limits": [
+    "Agreement covers benefit amounts. It does not verify every step our code took. An error that changes no amount for a family can go undetected for that family.",
+    "SSA's printed regular earnings are not compared with the input file."
+  ],
+  "messages": [],
+  "methods": [
+    "C"
+  ],
+  "ours": {
+    "insured": true,
+    "maximum": "438.00",
+    "pia": "292.00",
+    "worker": "233.00"
+  },
+  "person": {
+    "benefit": "1985-02-01",
+    "birth": "1923-01-02",
+    "claim": "1985-01-01",
+    "death": null,
+    "earnings": {
+      "1955": 1090,
+      "1956": 1090,
+      "1957": 1090,
+      "1958": 1090,
+      "1959": 1240,
+      "1960": 1240,
+      "1961": 1240,
+      "1962": 1240,
+      "1963": 1240,
+      "1964": 1240,
+      "1965": 1240,
+      "1966": 1710,
+      "1967": 1710,
+      "1968": 2000,
+      "1969": 2000,
+      "1970": 2000,
+      "1971": 2000,
+      "1972": 2340,
+      "1973": 2800,
+      "1974": 3430,
+      "1977": 4290,
+      "1978": 4600,
+      "1979": 5000,
+      "1980": 6000,
+      "1981": 7000,
+      "1982": 8000
+    },
+    "onset": null,
+    "relatives": [],
+    "sex": "male"
+  },
+  "raw_output": "999-99-9999 01/02/1923  295.90  444.00  236.00  62 and  1 month  C T\n",
+  "run_id": "dece64caed8945cf95ea4a7e08f0775c",
+  "shrink_attempts": 116,
+  "source": "retired-174",
+  "ssa": {
+    "insured": true,
+    "maximum": "444.00",
+    "pia": "295.90",
+    "worker": "236.00"
+  },
+  "status": "ran",
+  "trials": {
+    "special_minimum": {
+      "ours": {
+        "insured": true,
+        "maximum": "438.00",
+        "pia": "292.00",
+        "worker": "233.00"
+      },
+      "ssa": {
+        "insured": true,
+        "maximum": "438.00",
+        "pia": "292.00",
+        "worker": "233.00"
+      }
+    }
+  },
+  "wage_only": {
+    "insured": true,
+    "maximum": "438.00",
+    "pia": "292.00",
+    "worker": "233.00"
+  }
+}

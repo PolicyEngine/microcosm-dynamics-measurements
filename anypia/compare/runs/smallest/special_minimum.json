@@ -1,0 +1,321 @@
+{
+  "annual_aimes": [
+    [
+      1984,
+      397
+    ]
+  ],
+  "annual_ours": [
+    {
+      "exact": {
+        "aime": 397,
+        "available": "55.50",
+        "base": "281.90",
+        "original": "0.00",
+        "payment_month": "1984-08-01",
+        "subject": "281.90",
+        "total": "281.90",
+        "whole_total": "281.00",
+        "worker": "281.90",
+        "worker_factor": "1"
+      },
+      "insured": true,
+      "maximum": "337.40",
+      "month": 8,
+      "pia": "281.90",
+      "worker": "281.00",
+      "year": 1984
+    }
+  ],
+  "annual_ssa": [
+    {
+      "amounts": {
+        "insured": true,
+        "maximum": "337.40",
+        "pia": "285.90",
+        "worker": "285.00"
+      },
+      "checks": {
+        "eligibility": 1984,
+        "expected": {
+          "age": 741,
+          "aime": 397,
+          "benchmark": 1984,
+          "divisor": 336,
+          "early_and_delayed": [
+            0,
+            0
+          ],
+          "factor": "1.00000"
+        },
+        "index_witness": true,
+        "indexed_years": 35,
+        "mismatches": {},
+        "observed_or_inferred": {
+          "age": 741,
+          "aime": 397,
+          "benchmark": 1984,
+          "divisor": 336,
+          "early_and_delayed": [
+            0,
+            0
+          ],
+          "factor": "1.00000"
+        }
+      },
+      "date": "1984-08-01",
+      "detail": {
+        "coverage_years": 26,
+        "dividends": [
+          [
+            "133587.59",
+            336
+          ]
+        ],
+        "method": "C",
+        "pias": {
+          "Special Minimum": "285.90",
+          "Wage-Indexed Formula Non-Freeze (1977 Act)": "281.90"
+        },
+        "worker_exact": "285.90"
+      },
+      "methods": [
+        "C"
+      ],
+      "raw_output": "999-99-9999 12/01/1922  285.90  337.40  285.00  61 and  9 months C T\n"
+    }
+  ],
+  "annual_trials": {
+    "special_minimum": [
+      {
+        "exact": {
+          "aime": 397,
+          "available": "55.50",
+          "base": "281.90",
+          "original": "0.00",
+          "payment_month": "1984-08-01",
+          "subject": "281.90",
+          "total": "281.90",
+          "whole_total": "281.00",
+          "worker": "281.90",
+          "worker_factor": "1"
+        },
+        "insured": true,
+        "maximum": "337.40",
+        "month": 8,
+        "pia": "281.90",
+        "worker": "281.00",
+        "year": 1984
+      }
+    ]
+  },
+  "bucket": "disagreed",
+  "cause": "special_minimum",
+  "checks": {
+    "eligibility": 1984,
+    "expected": {
+      "age": 741,
+      "aime": 397,
+      "benchmark": 1984,
+      "divisor": 336,
+      "early_and_delayed": [
+        0,
+        0
+      ],
+      "factor": "1.00000"
+    },
+    "index_witness": true,
+    "indexed_years": 35,
+    "mismatches": {},
+    "observed_or_inferred": {
+      "age": 741,
+      "aime": 397,
+      "benchmark": 1984,
+      "divisor": 336,
+      "early_and_delayed": [
+        0,
+        0
+      ],
+      "factor": "1.00000"
+    }
+  },
+  "detail": {
+    "coverage_years": 26,
+    "dividends": [
+      [
+        "133587.59",
+        336
+      ]
+    ],
+    "method": "C",
+    "pias": {
+      "Special Minimum": "285.90",
+      "Wage-Indexed Formula Non-Freeze (1977 Act)": "281.90"
+    },
+    "worker_exact": "285.90"
+  },
+  "differences": [
+    "1984-08-01.pia",
+    "1984-08-01.worker",
+    "1984-08-01.worker_exact",
+    "pia",
+    "worker",
+    "worker_exact"
+  ],
+  "exact": {
+    "aime": 397,
+    "available": "55.50",
+    "base": "281.90",
+    "original": "0.00",
+    "payment_month": "1984-08-01",
+    "subject": "281.90",
+    "total": "281.90",
+    "whole_total": "281.00",
+    "worker": "281.90",
+    "worker_factor": "1"
+  },
+  "family": "disabled",
+  "fingerprint": "ef5b532d454156b81926757cfba522604bf0d3c18999ff508fd312effc5a9d61",
+  "insurance": {
+    "disability": true
+  },
+  "kind": "disability",
+  "limits": [
+    "SSA reports only the combined insured flag. SSA quarter counts are unchecked.",
+    "The implied indexing year is a separate diagnostic from SSA's printed wages.",
+    "Worker age, reduction and credit months inferred from SSA are checked by separate diagnostics.",
+    "Agreement covers benefit amounts. It does not verify every step our code took. An error that changes no amount for a family can go undetected for that family.",
+    "SSA's printed regular earnings are not compared with the input file."
+  ],
+  "messages": [],
+  "methods": [
+    "C"
+  ],
+  "ours": {
+    "insured": true,
+    "maximum": "337.40",
+    "pia": "281.90",
+    "worker": "281.00"
+  },
+  "person": {
+    "benefit": "1984-08-01",
+    "birth": "1922-12-01",
+    "claim": "1984-08-01",
+    "death": null,
+    "earnings": {
+      "1955": 1090,
+      "1956": 1090,
+      "1957": 1090,
+      "1958": 1090,
+      "1959": 1240,
+      "1960": 1240,
+      "1961": 1240,
+      "1962": 1240,
+      "1963": 1240,
+      "1964": 1240,
+      "1965": 1240,
+      "1966": 1710,
+      "1967": 1710,
+      "1968": 2000,
+      "1969": 2000,
+      "1970": 2000,
+      "1971": 2000,
+      "1972": 2340,
+      "1973": 2800,
+      "1974": 3430,
+      "1975": 3660,
+      "1976": 3970,
+      "1977": 4290,
+      "1978": 4600,
+      "1981": 7000,
+      "1982": 8000
+    },
+    "onset": "1984-02-02",
+    "relatives": [],
+    "sex": "female"
+  },
+  "quarters": {
+    "1937": 0,
+    "1938": 0,
+    "1939": 0,
+    "1940": 0,
+    "1941": 0,
+    "1942": 0,
+    "1943": 0,
+    "1944": 0,
+    "1945": 0,
+    "1946": 0,
+    "1947": 0,
+    "1948": 0,
+    "1949": 0,
+    "1950": 0,
+    "1951": 0,
+    "1952": 0,
+    "1953": 0,
+    "1954": 0,
+    "1955": 4,
+    "1956": 4,
+    "1957": 4,
+    "1958": 4,
+    "1959": 4,
+    "1960": 4,
+    "1961": 4,
+    "1962": 4,
+    "1963": 4,
+    "1964": 4,
+    "1965": 4,
+    "1966": 4,
+    "1967": 4,
+    "1968": 4,
+    "1969": 4,
+    "1970": 4,
+    "1971": 4,
+    "1972": 4,
+    "1973": 4,
+    "1974": 4,
+    "1975": 4,
+    "1976": 4,
+    "1977": 4,
+    "1978": 4,
+    "1979": 0,
+    "1980": 0,
+    "1981": 4,
+    "1982": 4,
+    "1983": 0,
+    "1984": 0
+  },
+  "raw_output": "999-99-9999 12/01/1922  285.90  337.40  285.00  61 and  9 months C T\n",
+  "run_id": "d2bb37d9a9ba4609b0b10164c27d2df6",
+  "shrink_attempts": 113,
+  "source": "disabled-715",
+  "ssa": {
+    "insured": true,
+    "maximum": "337.40",
+    "pia": "285.90",
+    "worker": "285.00"
+  },
+  "ssa_verified": true,
+  "status": "ran",
+  "trials": {
+    "special_minimum": {
+      "ours": {
+        "insured": true,
+        "maximum": "337.40",
+        "pia": "281.90",
+        "worker": "281.00"
+      },
+      "ssa": {
+        "insured": true,
+        "maximum": "337.40",
+        "pia": "281.90",
+        "worker": "281.00"
+      }
+    }
+  },
+  "wage_only": {
+    "insured": true,
+    "maximum": "337.40",
+    "pia": "281.90",
+    "worker": "281.00"
+  }
+}

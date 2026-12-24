@@ -1,0 +1,314 @@
+{
+  "annual_aimes": [
+    [
+      1984,
+      75
+    ]
+  ],
+  "annual_ours": [
+    {
+      "exact": {
+        "aime": 75,
+        "available": "34.90",
+        "base": "67.50",
+        "original": "0.00",
+        "payment_month": "1984-01-01",
+        "subject": "69.80",
+        "total": "56.20",
+        "whole_total": "56.00",
+        "worker": "56.20",
+        "worker_factor": "29/36"
+      },
+      "insured": true,
+      "maximum": "104.70",
+      "month": 1,
+      "pia": "69.80",
+      "worker": "56.00",
+      "year": 1984
+    }
+  ],
+  "annual_ssa": [
+    {
+      "amounts": {
+        "insured": true,
+        "maximum": "134.40",
+        "pia": "89.60",
+        "worker": "72.00"
+      },
+      "checks": {
+        "eligibility": 1983,
+        "expected": {
+          "age": 745,
+          "aime": 75,
+          "benchmark": 1983,
+          "divisor": 324,
+          "early_and_delayed": [
+            35,
+            0
+          ],
+          "factor": "0.80556"
+        },
+        "index_witness": true,
+        "indexed_years": 15,
+        "mismatches": {},
+        "observed_or_inferred": {
+          "age": 745,
+          "aime": 75,
+          "benchmark": 1983,
+          "divisor": 324,
+          "early_and_delayed": [
+            35,
+            0
+          ],
+          "factor": "0.80556"
+        }
+      },
+      "date": "1984-01-01",
+      "detail": {
+        "coverage_years": 2,
+        "dividends": [
+          [
+            "17800.00",
+            324
+          ],
+          [
+            "24417.08",
+            324
+          ]
+        ],
+        "method": "N",
+        "pias": {
+          "Special Minimum": "0.00",
+          "Transitional Guarantee (1977 Act)": "89.60"
+        },
+        "worker_exact": "72.10"
+      },
+      "methods": [
+        "N"
+      ],
+      "raw_output": "999-99-9999 01/01/1922   89.60  134.40   72.00  62 and  1 month  N T\n"
+    }
+  ],
+  "annual_trials": {
+    "transitional": [
+      {
+        "exact": {
+          "aime": 75,
+          "available": "34.90",
+          "base": "67.50",
+          "original": "0.00",
+          "payment_month": "1984-01-01",
+          "subject": "69.80",
+          "total": "56.20",
+          "whole_total": "56.00",
+          "worker": "56.20",
+          "worker_factor": "29/36"
+        },
+        "insured": true,
+        "maximum": "104.70",
+        "month": 1,
+        "pia": "69.80",
+        "worker": "56.00",
+        "year": 1984
+      }
+    ]
+  },
+  "bucket": "disagreed",
+  "cause": "transitional",
+  "checks": {
+    "eligibility": 1983,
+    "expected": {
+      "age": 745,
+      "aime": 75,
+      "benchmark": 1983,
+      "divisor": 324,
+      "early_and_delayed": [
+        35,
+        0
+      ],
+      "factor": "0.80556"
+    },
+    "index_witness": true,
+    "indexed_years": 15,
+    "mismatches": {},
+    "observed_or_inferred": {
+      "age": 745,
+      "aime": 75,
+      "benchmark": 1983,
+      "divisor": 324,
+      "early_and_delayed": [
+        35,
+        0
+      ],
+      "factor": "0.80556"
+    }
+  },
+  "detail": {
+    "coverage_years": 2,
+    "dividends": [
+      [
+        "17800.00",
+        324
+      ],
+      [
+        "24417.08",
+        324
+      ]
+    ],
+    "method": "N",
+    "pias": {
+      "Special Minimum": "0.00",
+      "Transitional Guarantee (1977 Act)": "89.60"
+    },
+    "worker_exact": "72.10"
+  },
+  "differences": [
+    "1984-01-01.maximum",
+    "1984-01-01.pia",
+    "1984-01-01.worker",
+    "1984-01-01.worker_exact",
+    "maximum",
+    "pia",
+    "worker",
+    "worker_exact"
+  ],
+  "exact": {
+    "aime": 75,
+    "available": "34.90",
+    "base": "67.50",
+    "original": "0.00",
+    "payment_month": "1984-01-01",
+    "subject": "69.80",
+    "total": "56.20",
+    "whole_total": "56.00",
+    "worker": "56.20",
+    "worker_factor": "29/36"
+  },
+  "family": "insured",
+  "fingerprint": "c47cb6850ead8d2e7ba0aeb53f79d4de8622f6de7f5d4a333ce15e251be302f3",
+  "insurance": {
+    "fully": true
+  },
+  "kind": "retirement",
+  "limits": [
+    "SSA reports only the combined insured flag. SSA quarter counts are unchecked.",
+    "The implied indexing year is a separate diagnostic from SSA's printed wages.",
+    "Worker age, reduction and credit months inferred from SSA are checked by separate diagnostics.",
+    "1984-01-01 transitional guarantee borrows SSA's PIA and family maximum.",
+    "Agreement covers benefit amounts. It does not verify every step our code took. An error that changes no amount for a family can go undetected for that family.",
+    "SSA's printed regular earnings are not compared with the input file."
+  ],
+  "messages": [],
+  "methods": [
+    "N"
+  ],
+  "ours": {
+    "insured": true,
+    "maximum": "104.70",
+    "pia": "69.80",
+    "worker": "56.00"
+  },
+  "person": {
+    "benefit": "1984-01-01",
+    "birth": "1922-01-01",
+    "claim": "1984-01-01",
+    "death": null,
+    "earnings": {
+      "1975": 4000,
+      "1976": 4000,
+      "1977": 4000,
+      "1978": 1000,
+      "1979": 1040,
+      "1980": 1160,
+      "1981": 1240,
+      "1982": 1360
+    },
+    "onset": null,
+    "relatives": [],
+    "sex": "female"
+  },
+  "quarters": {
+    "1937": 0,
+    "1938": 0,
+    "1939": 0,
+    "1940": 0,
+    "1941": 0,
+    "1942": 0,
+    "1943": 0,
+    "1944": 0,
+    "1945": 0,
+    "1946": 0,
+    "1947": 0,
+    "1948": 0,
+    "1949": 0,
+    "1950": 0,
+    "1951": 0,
+    "1952": 0,
+    "1953": 0,
+    "1954": 0,
+    "1955": 0,
+    "1956": 0,
+    "1957": 0,
+    "1958": 0,
+    "1959": 0,
+    "1960": 0,
+    "1961": 0,
+    "1962": 0,
+    "1963": 0,
+    "1964": 0,
+    "1965": 0,
+    "1966": 0,
+    "1967": 0,
+    "1968": 0,
+    "1969": 0,
+    "1970": 0,
+    "1971": 0,
+    "1972": 0,
+    "1973": 0,
+    "1974": 0,
+    "1975": 4,
+    "1976": 4,
+    "1977": 4,
+    "1978": 4,
+    "1979": 4,
+    "1980": 4,
+    "1981": 4,
+    "1982": 4,
+    "1983": 0,
+    "1984": 0
+  },
+  "raw_output": "999-99-9999 01/01/1922   89.60  134.40   72.00  62 and  1 month  N T\n",
+  "run_id": "d2bb37d9a9ba4609b0b10164c27d2df6",
+  "shrink_attempts": 31,
+  "source": "insured-198",
+  "ssa": {
+    "insured": true,
+    "maximum": "134.40",
+    "pia": "89.60",
+    "worker": "72.00"
+  },
+  "ssa_verified": true,
+  "status": "ran",
+  "trials": {
+    "transitional": {
+      "ours": {
+        "insured": true,
+        "maximum": "104.70",
+        "pia": "69.80",
+        "worker": "56.00"
+      },
+      "ssa": {
+        "insured": true,
+        "maximum": "104.70",
+        "pia": "69.80",
+        "worker": "56.00"
+      }
+    }
+  },
+  "wage_only": {
+    "insured": true,
+    "maximum": "104.70",
+    "pia": "69.80",
+    "worker": "56.00"
+  }
+}

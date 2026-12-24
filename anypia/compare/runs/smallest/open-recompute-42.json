@@ -1,0 +1,497 @@
+{
+  "annual_aimes": [
+    [
+      1992,
+      67
+    ],
+    [
+      1993,
+      68
+    ],
+    [
+      1994,
+      69
+    ]
+  ],
+  "annual_ours": [
+    {
+      "aime": 67,
+      "base": "60.30",
+      "month": 1,
+      "pia": "60.30",
+      "year": 1992
+    },
+    {
+      "aime": 68,
+      "base": "60.30",
+      "candidate_base": "61.20",
+      "earnings_year": 1992,
+      "increase": "0.90",
+      "month": 1,
+      "pia": "63.00",
+      "previous": "62.10",
+      "recomputed": "62.10",
+      "year": 1993
+    },
+    {
+      "aime": 69,
+      "base": "62.10",
+      "candidate_base": "62.10",
+      "earnings_year": 1993,
+      "increase": "1.80",
+      "month": 1,
+      "pia": "65.50",
+      "previous": "63.70",
+      "recomputed": "65.50",
+      "year": 1994
+    }
+  ],
+  "annual_ssa": [
+    {
+      "amounts": {
+        "insured": false,
+        "maximum": "90.40",
+        "pia": "60.30",
+        "worker": "48.00"
+      },
+      "checks": {
+        "eligibility": 1992,
+        "expected": {
+          "age": 744,
+          "aime": 67,
+          "benchmark": 1992,
+          "divisor": 420,
+          "early_and_delayed": [
+            36,
+            0
+          ],
+          "factor": "0.80000"
+        },
+        "index_witness": true,
+        "indexed_years": 10,
+        "mismatches": {},
+        "observed_or_inferred": {
+          "age": 744,
+          "aime": 67,
+          "benchmark": 1992,
+          "divisor": 420,
+          "early_and_delayed": [
+            36,
+            0
+          ],
+          "factor": "0.80000"
+        }
+      },
+      "date": "1992-01-01",
+      "detail": {
+        "coverage_years": 1,
+        "dividends": [
+          [
+            "28285.25",
+            420
+          ]
+        ],
+        "method": "L",
+        "pias": {
+          "Special Minimum": "0.00"
+        },
+        "worker_exact": "48.20"
+      },
+      "methods": [
+        "L"
+      ],
+      "raw_output": "999-99-9999 01/02/1930   60.30   90.40   48.00  62 and  0 months L F\n"
+    },
+    {
+      "amounts": {
+        "insured": false,
+        "maximum": "94.50",
+        "pia": "63.00",
+        "worker": "50.00"
+      },
+      "checks": {
+        "eligibility": 1992,
+        "expected": {
+          "age": 756,
+          "aime": 68,
+          "benchmark": 1992,
+          "divisor": 420,
+          "early_and_delayed": [
+            36,
+            0
+          ],
+          "factor": "0.80000"
+        },
+        "index_witness": true,
+        "indexed_years": 10,
+        "mismatches": {},
+        "observed_or_inferred": {
+          "age": 756,
+          "aime": 68,
+          "benchmark": 1992,
+          "divisor": 420,
+          "early_and_delayed": [
+            36,
+            0
+          ],
+          "factor": "0.80000"
+        }
+      },
+      "date": "1993-01-01",
+      "detail": {
+        "coverage_years": 1,
+        "dividends": [
+          [
+            "28785.25",
+            420
+          ]
+        ],
+        "method": "L",
+        "pias": {
+          "Special Minimum": "0.00"
+        },
+        "worker_exact": "50.40"
+      },
+      "methods": [
+        "L"
+      ],
+      "raw_output": "999-99-9999 01/02/1930   63.00   94.50   50.00  63 and  0 months L F\n"
+    },
+    {
+      "amounts": {
+        "insured": false,
+        "maximum": "98.20",
+        "pia": "65.50",
+        "worker": "52.00"
+      },
+      "checks": {
+        "eligibility": 1992,
+        "expected": {
+          "age": 768,
+          "aime": 69,
+          "benchmark": 1992,
+          "divisor": 420,
+          "early_and_delayed": [
+            36,
+            0
+          ],
+          "factor": "0.80000"
+        },
+        "index_witness": true,
+        "indexed_years": 10,
+        "mismatches": {},
+        "observed_or_inferred": {
+          "age": 768,
+          "aime": 69,
+          "benchmark": 1992,
+          "divisor": 420,
+          "early_and_delayed": [
+            36,
+            0
+          ],
+          "factor": "0.80000"
+        }
+      },
+      "date": "1994-01-01",
+      "detail": {
+        "coverage_years": 1,
+        "dividends": [
+          [
+            "29285.25",
+            420
+          ]
+        ],
+        "method": "L",
+        "pias": {
+          "Special Minimum": "0.00"
+        },
+        "worker_exact": "52.40"
+      },
+      "methods": [
+        "L"
+      ],
+      "raw_output": "999-99-9999 01/02/1930   65.50   98.20   52.00  64 and  0 months L F\n"
+    }
+  ],
+  "annual_trials": {
+    "small_increase": [
+      {
+        "aime": 67,
+        "base": "60.30",
+        "month": 1,
+        "pia": "60.30",
+        "year": 1992
+      },
+      {
+        "aime": 68,
+        "base": "61.20",
+        "candidate_base": "61.20",
+        "earnings_year": 1992,
+        "increase": "0.90",
+        "month": 1,
+        "pia": "63.00",
+        "previous": "62.10",
+        "recomputed": "63.00",
+        "year": 1993
+      },
+      {
+        "aime": 69,
+        "base": "62.10",
+        "candidate_base": "62.10",
+        "earnings_year": 1993,
+        "increase": "0.90",
+        "month": 1,
+        "pia": "65.50",
+        "previous": "64.60",
+        "recomputed": "65.50",
+        "year": 1994
+      }
+    ]
+  },
+  "bucket": "open",
+  "checks": {
+    "eligibility": 1992,
+    "expected": {
+      "age": 779,
+      "aime": 69,
+      "benchmark": 1992,
+      "divisor": 420,
+      "early_and_delayed": [
+        36,
+        0
+      ],
+      "factor": "0.80000"
+    },
+    "index_witness": true,
+    "indexed_years": 10,
+    "mismatches": {
+      "threshold": [
+        1994
+      ]
+    },
+    "observed_or_inferred": {
+      "age": 779,
+      "aime": 69,
+      "benchmark": 1992,
+      "divisor": 420,
+      "early_and_delayed": [
+        36,
+        0
+      ],
+      "factor": "0.80000"
+    }
+  },
+  "detail": {
+    "coverage_years": 1,
+    "dividends": [
+      [
+        "29285.25",
+        420
+      ]
+    ],
+    "method": "L",
+    "pias": {
+      "Special Minimum": "0.00"
+    },
+    "worker_exact": "53.80"
+  },
+  "differences": [
+    "1993-01-01.recomputed"
+  ],
+  "family": "recompute",
+  "fingerprint": "f61944c2dba2d28d28350a6f3edcde5e08a1ae56b2c41866185accc353f473d8",
+  "insurance": {
+    "fully": false
+  },
+  "kind": "retirement",
+  "limits": [
+    "SSA reports only the combined insured flag. SSA quarter counts are unchecked.",
+    "The implied indexing year is a separate diagnostic from SSA's printed wages.",
+    "Worker age, reduction and credit months inferred from SSA are checked by separate diagnostics.",
+    "Our recomputation returns no worker payment or family maximum. SSA's amounts are checked against the rebuild only.",
+    "Agreement covers benefit amounts. It does not verify every step our code took. An error that changes no amount for a family can go undetected for that family.",
+    "SSA's printed regular earnings are not compared with the input file."
+  ],
+  "messages": [],
+  "methods": [
+    "L"
+  ],
+  "ours": {
+    "insured": false,
+    "pia": "67.30",
+    "recomputed": "67.30"
+  },
+  "person": {
+    "benefit": "1994-12-01",
+    "birth": "1930-01-02",
+    "claim": "1992-01-01",
+    "death": null,
+    "earnings": {
+      "1986": 23300,
+      "1992": 500,
+      "1993": 500
+    },
+    "onset": null,
+    "relatives": [],
+    "sex": "female"
+  },
+  "quarters": {
+    "1937": 0,
+    "1938": 0,
+    "1939": 0,
+    "1940": 0,
+    "1941": 0,
+    "1942": 0,
+    "1943": 0,
+    "1944": 0,
+    "1945": 0,
+    "1946": 0,
+    "1947": 0,
+    "1948": 0,
+    "1949": 0,
+    "1950": 0,
+    "1951": 0,
+    "1952": 0,
+    "1953": 0,
+    "1954": 0,
+    "1955": 0,
+    "1956": 0,
+    "1957": 0,
+    "1958": 0,
+    "1959": 0,
+    "1960": 0,
+    "1961": 0,
+    "1962": 0,
+    "1963": 0,
+    "1964": 0,
+    "1965": 0,
+    "1966": 0,
+    "1967": 0,
+    "1968": 0,
+    "1969": 0,
+    "1970": 0,
+    "1971": 0,
+    "1972": 0,
+    "1973": 0,
+    "1974": 0,
+    "1975": 0,
+    "1976": 0,
+    "1977": 0,
+    "1978": 0,
+    "1979": 0,
+    "1980": 0,
+    "1981": 0,
+    "1982": 0,
+    "1983": 0,
+    "1984": 0,
+    "1985": 0,
+    "1986": 4,
+    "1987": 0,
+    "1988": 0,
+    "1989": 0,
+    "1990": 0,
+    "1991": 0,
+    "1992": 0
+  },
+  "quarters_at_benefit": {
+    "1937": 0,
+    "1938": 0,
+    "1939": 0,
+    "1940": 0,
+    "1941": 0,
+    "1942": 0,
+    "1943": 0,
+    "1944": 0,
+    "1945": 0,
+    "1946": 0,
+    "1947": 0,
+    "1948": 0,
+    "1949": 0,
+    "1950": 0,
+    "1951": 0,
+    "1952": 0,
+    "1953": 0,
+    "1954": 0,
+    "1955": 0,
+    "1956": 0,
+    "1957": 0,
+    "1958": 0,
+    "1959": 0,
+    "1960": 0,
+    "1961": 0,
+    "1962": 0,
+    "1963": 0,
+    "1964": 0,
+    "1965": 0,
+    "1966": 0,
+    "1967": 0,
+    "1968": 0,
+    "1969": 0,
+    "1970": 0,
+    "1971": 0,
+    "1972": 0,
+    "1973": 0,
+    "1974": 0,
+    "1975": 0,
+    "1976": 0,
+    "1977": 0,
+    "1978": 0,
+    "1979": 0,
+    "1980": 0,
+    "1981": 0,
+    "1982": 0,
+    "1983": 0,
+    "1984": 0,
+    "1985": 0,
+    "1986": 4,
+    "1987": 0,
+    "1988": 0,
+    "1989": 0,
+    "1990": 0,
+    "1991": 0,
+    "1992": 0,
+    "1993": 0,
+    "1994": 0
+  },
+  "raw_output": "999-99-9999 01/02/1930   67.30  100.90   53.00  64 and 11 months L F\n",
+  "retirement": {
+    "maximum": "100.90",
+    "pia": "67.30",
+    "worker": "53.00"
+  },
+  "run_id": "d2bb37d9a9ba4609b0b10164c27d2df6",
+  "shrink_attempts": 19,
+  "source": "recompute-42",
+  "ssa": {
+    "insured": false,
+    "pia": "67.30",
+    "recomputed": "67.30"
+  },
+  "ssa_verified": true,
+  "status": "ran",
+  "thresholds": {
+    "1994": [
+      "1.80",
+      "0.90"
+    ]
+  },
+  "trials": {
+    "small_increase": {
+      "ours": {
+        "insured": false,
+        "pia": "67.30",
+        "recomputed": "67.30"
+      },
+      "ssa": {
+        "insured": false,
+        "pia": "67.30",
+        "recomputed": "67.30"
+      }
+    }
+  },
+  "wage_only": {
+    "insured": false,
+    "pia": "67.30",
+    "recomputed": "67.30"
+  }
+}

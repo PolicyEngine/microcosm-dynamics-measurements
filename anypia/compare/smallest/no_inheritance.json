@@ -1,0 +1,104 @@
+{
+  "bucket": "disagreed",
+  "cause": "no_inheritance",
+  "checks": {
+    "eligibility": 1984,
+    "expected": {
+      "aime": 703,
+      "divisor": 336
+    },
+    "index_witness": false,
+    "indexed_years": 10,
+    "mismatches": {},
+    "observed_or_inferred": {
+      "aime": 703,
+      "divisor": 336,
+      "factor": "0.00000"
+    }
+  },
+  "differences": [
+    "0.full",
+    "0.paid"
+  ],
+  "family": "survivor",
+  "kind": "survivor",
+  "limits": [
+    "Agreement covers benefit amounts. It does not verify every step our code took. An error that changes no amount for a family can go undetected for that family.",
+    "SSA's printed regular earnings are not compared with the input file."
+  ],
+  "messages": [],
+  "methods": [
+    "L"
+  ],
+  "ours": {
+    "0.full": "499.00",
+    "0.paid": "499.00",
+    "insured": true,
+    "maximum": "795.60",
+    "pia": "490.50"
+  },
+  "person": {
+    "benefit": "1991-05-01",
+    "birth": "1923-01-01",
+    "claim": "1991-05-01",
+    "death": "1991-05-01",
+    "earnings": {
+      "1982": 20000,
+      "1983": 10000,
+      "1984": 40000,
+      "1985": 30000,
+      "1986": 500,
+      "1987": 10000,
+      "1988": 30000,
+      "1989": 50000,
+      "1990": 50000
+    },
+    "onset": null,
+    "relatives": [
+      {
+        "birth": "1925-05-02",
+        "onset": null,
+        "relationship": "widow",
+        "start": "1991-05-01"
+      }
+    ],
+    "sex": "male"
+  },
+  "raw_output": "999-99-9999 05/02/1925  490.50  795.60  490.50  490.00 L D  T\n",
+  "run_id": "dece64caed8945cf95ea4a7e08f0775c",
+  "shrink_attempts": 42,
+  "source": "survivor-186",
+  "ssa": {
+    "0.full": "490.50",
+    "0.paid": "490.00",
+    "insured": true,
+    "maximum": "795.60",
+    "pia": "490.50"
+  },
+  "status": "ran",
+  "trials": {
+    "no_inheritance": {
+      "ours": {
+        "0.full": "490.50",
+        "0.paid": "490.00",
+        "insured": true,
+        "maximum": "795.60",
+        "pia": "490.50"
+      },
+      "ssa": {
+        "0.full": "490.50",
+        "0.paid": "490.00",
+        "insured": true,
+        "maximum": "795.60",
+        "pia": "490.50"
+      }
+    }
+  },
+  "wage_only": {
+    "0.full": "490.50",
+    "0.paid": "490.00",
+    "insured": true,
+    "maximum": "795.60",
+    "pia": "490.50"
+  }
+}

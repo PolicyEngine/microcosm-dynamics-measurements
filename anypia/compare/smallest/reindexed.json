@@ -1,0 +1,105 @@
+{
+  "bucket": "disagreed",
+  "cause": "reindexed",
+  "checks": {
+    "eligibility": 2016,
+    "expected": {
+      "aime": 1475,
+      "benchmark": 2016,
+      "divisor": 288
+    },
+    "index_witness": true,
+    "indexed_years": 10,
+    "mismatches": {},
+    "observed_or_inferred": {
+      "aime": 1475,
+      "benchmark": 2016,
+      "divisor": 288,
+      "factor": "0.00000"
+    }
+  },
+  "differences": [
+    "0.full",
+    "0.paid"
+  ],
+  "family": "survivor",
+  "kind": "survivor",
+  "limits": [
+    "Agreement covers benefit amounts. It does not verify every step our code took. An error that changes no amount for a family can go undetected for that family.",
+    "SSA's printed regular earnings are not compared with the input file."
+  ],
+  "messages": [],
+  "methods": [
+    "W"
+  ],
+  "ours": {
+    "0.full": "971.30",
+    "0.paid": "694.00",
+    "insured": true,
+    "maximum": "1456.90",
+    "pia": "971.30"
+  },
+  "person": {
+    "benefit": "2017-10-01",
+    "birth": "1965-01-02",
+    "claim": "2017-10-01",
+    "death": "2016-10-01",
+    "earnings": {
+      "2007": 10000,
+      "2008": 10000,
+      "2009": 50000,
+      "2010": 10000,
+      "2011": 100000,
+      "2012": 100000,
+      "2013": 30000,
+      "2014": 90000
+    },
+    "onset": null,
+    "relatives": [
+      {
+        "birth": "1963-10-01",
+        "onset": "2017-02-01",
+        "relationship": "disabled_widow",
+        "start": "2017-10-01"
+      }
+    ],
+    "sex": "male"
+  },
+  "raw_output": "999-99-9999 10/01/1963  971.30 1456.90 1001.90  716.00 W W  T\n",
+  "run_id": "dece64caed8945cf95ea4a7e08f0775c",
+  "shrink_attempts": 32,
+  "source": "survivor-132",
+  "ssa": {
+    "0.full": "1001.90",
+    "0.paid": "716.00",
+    "insured": true,
+    "maximum": "1456.90",
+    "pia": "971.30"
+  },
+  "status": "ran",
+  "trials": {
+    "reindexed": {
+      "ours": {
+        "0.full": "971.30",
+        "0.paid": "694.00",
+        "insured": true,
+        "maximum": "1456.90",
+        "pia": "971.30"
+      },
+      "ssa": {
+        "0.full": "971.30",
+        "0.paid": "694.00",
+        "insured": true,
+        "maximum": "1456.90",
+        "pia": "971.30"
+      }
+    }
+  },
+  "wage_only": {
+    "0.full": "971.30",
+    "0.paid": "694.00",
+    "insured": true,
+    "maximum": "1456.90",
+    "pia": "971.30"
+  }
+}

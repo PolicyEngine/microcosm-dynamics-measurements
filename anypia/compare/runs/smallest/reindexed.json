@@ -1,0 +1,295 @@
+{
+  "annual_aimes": [
+    [
+      2018,
+      1279
+    ]
+  ],
+  "annual_ours": [
+    {
+      "0.full": "946.10",
+      "0.paid": "676.00",
+      "exact": {
+        "0.adjusted": "676.40",
+        "0.counted": "946.10",
+        "0.factor": "143/200",
+        "0.paid": "676.40",
+        "0.rate": "946.10",
+        "0.standard": "946.10",
+        "aime": 1279,
+        "available": "1419.30",
+        "base": "850.60",
+        "original": "946.10",
+        "payment_month": "2018-07-01",
+        "subject": "946.10",
+        "total": "676.40",
+        "whole_total": "676.00",
+        "worker_factor": "1"
+      },
+      "insured": true,
+      "maximum": "1419.30",
+      "month": 7,
+      "pia": "946.10",
+      "year": 2018
+    }
+  ],
+  "annual_ssa": [
+    {
+      "amounts": {
+        "0.full": "1011.50",
+        "0.paid": "723.00",
+        "insured": true,
+        "maximum": "1419.30",
+        "pia": "946.10"
+      },
+      "checks": {
+        "eligibility": 2010,
+        "expected": {
+          "aime": 1279,
+          "benchmark": 2010,
+          "divisor": 144
+        },
+        "index_witness": true,
+        "indexed_years": 10,
+        "mismatches": {},
+        "observed_or_inferred": {
+          "aime": 1279,
+          "benchmark": 2010,
+          "divisor": 144,
+          "factor": "0.00000"
+        }
+      },
+      "date": "2018-07-01",
+      "detail": {
+        "coverage_years": 3,
+        "dividends": [
+          [
+            "184318.94",
+            144
+          ]
+        ],
+        "method": "L",
+        "pias": {
+          "Special Minimum": "0.00"
+        }
+      },
+      "methods": [
+        "W"
+      ],
+      "raw_output": "999-99-9999 07/01/1964  946.10 1419.30 1011.50  723.00 W W  T\n"
+    }
+  ],
+  "annual_trials": {
+    "reindexed": [
+      {
+        "0.full": "946.10",
+        "0.paid": "676.00",
+        "exact": {
+          "0.adjusted": "676.40",
+          "0.counted": "946.10",
+          "0.factor": "143/200",
+          "0.paid": "676.40",
+          "0.rate": "946.10",
+          "0.standard": "946.10",
+          "aime": 1279,
+          "available": "1419.30",
+          "base": "850.60",
+          "original": "946.10",
+          "payment_month": "2018-07-01",
+          "subject": "946.10",
+          "total": "676.40",
+          "whole_total": "676.00",
+          "worker_factor": "1"
+        },
+        "insured": true,
+        "maximum": "1419.30",
+        "month": 7,
+        "pia": "946.10",
+        "year": 2018
+      }
+    ]
+  },
+  "bucket": "disagreed",
+  "cause": "reindexed",
+  "checks": {
+    "eligibility": 2010,
+    "expected": {
+      "aime": 1279,
+      "benchmark": 2010,
+      "divisor": 144
+    },
+    "index_witness": true,
+    "indexed_years": 10,
+    "mismatches": {},
+    "observed_or_inferred": {
+      "aime": 1279,
+      "benchmark": 2010,
+      "divisor": 144,
+      "factor": "0.00000"
+    }
+  },
+  "detail": {
+    "coverage_years": 3,
+    "dividends": [
+      [
+        "184318.94",
+        144
+      ]
+    ],
+    "method": "L",
+    "pias": {
+      "Special Minimum": "0.00"
+    }
+  },
+  "differences": [
+    "0.full",
+    "0.paid",
+    "2018-07-01.0.full",
+    "2018-07-01.0.paid"
+  ],
+  "exact": {
+    "0.adjusted": "676.40",
+    "0.counted": "946.10",
+    "0.factor": "143/200",
+    "0.paid": "676.40",
+    "0.rate": "946.10",
+    "0.standard": "946.10",
+    "aime": 1279,
+    "available": "1419.30",
+    "base": "850.60",
+    "original": "946.10",
+    "payment_month": "2018-07-01",
+    "subject": "946.10",
+    "total": "676.40",
+    "whole_total": "676.00",
+    "worker_factor": "1"
+  },
+  "family": "survivor",
+  "fingerprint": "1782d8996682868228b59b113688252fb4cce25cfc45912e9edaaac8bdb906d3",
+  "insurance": {
+    "currently": true,
+    "fully": true
+  },
+  "kind": "survivor",
+  "limits": [
+    "SSA reports only the combined insured flag. SSA quarter counts are unchecked.",
+    "SSA does not print pre-dollar auxiliary payments.",
+    "The implied indexing year is a separate diagnostic from SSA's printed wages.",
+    "Agreement covers benefit amounts. It does not verify every step our code took. An error that changes no amount for a family can go undetected for that family.",
+    "SSA's printed regular earnings are not compared with the input file."
+  ],
+  "messages": [],
+  "methods": [
+    "W"
+  ],
+  "ours": {
+    "0.full": "946.10",
+    "0.paid": "676.00",
+    "insured": true,
+    "maximum": "1419.30",
+    "pia": "946.10"
+  },
+  "person": {
+    "benefit": "2018-07-01",
+    "birth": "1971-01-02",
+    "claim": "2018-07-01",
+    "death": "2010-07-01",
+    "earnings": {
+      "2005": 30000,
+      "2006": 80000,
+      "2007": 9000,
+      "2008": 6000,
+      "2009": 50000
+    },
+    "onset": null,
+    "relatives": [
+      {
+        "birth": "1964-07-01",
+        "onset": "2017-07-01",
+        "relationship": "disabled_widow",
+        "start": "2018-07-01"
+      }
+    ],
+    "sex": "female"
+  },
+  "quarters": {
+    "1971": 0,
+    "1972": 0,
+    "1973": 0,
+    "1974": 0,
+    "1975": 0,
+    "1976": 0,
+    "1977": 0,
+    "1978": 0,
+    "1979": 0,
+    "1980": 0,
+    "1981": 0,
+    "1982": 0,
+    "1983": 0,
+    "1984": 0,
+    "1985": 0,
+    "1986": 0,
+    "1987": 0,
+    "1988": 0,
+    "1989": 0,
+    "1990": 0,
+    "1991": 0,
+    "1992": 0,
+    "1993": 0,
+    "1994": 0,
+    "1995": 0,
+    "1996": 0,
+    "1997": 0,
+    "1998": 0,
+    "1999": 0,
+    "2000": 0,
+    "2001": 0,
+    "2002": 0,
+    "2003": 0,
+    "2004": 0,
+    "2005": 4,
+    "2006": 4,
+    "2007": 4,
+    "2008": 4,
+    "2009": 4,
+    "2010": 0
+  },
+  "raw_output": "999-99-9999 07/01/1964  946.10 1419.30 1011.50  723.00 W W  T\n",
+  "run_id": "d2bb37d9a9ba4609b0b10164c27d2df6",
+  "shrink_attempts": 24,
+  "source": "survivor-52",
+  "ssa": {
+    "0.full": "1011.50",
+    "0.paid": "723.00",
+    "insured": true,
+    "maximum": "1419.30",
+    "pia": "946.10"
+  },
+  "ssa_verified": true,
+  "status": "ran",
+  "trials": {
+    "reindexed": {
+      "ours": {
+        "0.full": "946.10",
+        "0.paid": "676.00",
+        "insured": true,
+        "maximum": "1419.30",
+        "pia": "946.10"
+      },
+      "ssa": {
+        "0.full": "946.10",
+        "0.paid": "676.00",
+        "insured": true,
+        "maximum": "1419.30",
+        "pia": "946.10"
+      }
+    }
+  },
+  "wage_only": {
+    "0.full": "946.10",
+    "0.paid": "676.00",
+    "insured": true,
+    "maximum": "1419.30",
+    "pia": "946.10"
+  }
+}
