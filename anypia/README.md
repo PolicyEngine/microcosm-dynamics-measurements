@@ -47,6 +47,52 @@ for benefit increases or average wages, as the reproduced sample 6 also does.
 They also exercise the re-indexed widow(er) guarantee (5), totalization (10),
 earnings projection (18 and 21) and a current disability benefit (21).
 
+## Comparing the two programs
+
+`compare/` gives the same invented person to SSA's program and to our benefit
+code, and puts the family in one of six classes:
+
+- Agreed (`agreed`): every amount that both programs state is the same, to the
+  cent, at every date.
+- Explained (`disagreed`): the rules that the label names account for every
+  difference, at every date.
+- Not insured (`not_insured`): both programs say that the worker isn't insured.
+  Any amounts that they print anyway agree or are explained.
+- No payable survivor (`currently_only_widow`): the worker was only currently
+  insured and left nobody but widow(er)s, who need full insurance.
+- Refused (`refused_ours`): our code declines the case, so we check SSA's side
+  alone.
+- Open (`open`): every other family, also when SSA's program gives no answer.
+
+`compare/wage.py` works both answers out again from the record. SSA's side
+follows SSA's program, right or wrong. It copies the binary arithmetic that
+indexes a wage in `WageIndGeneral.cpp` and the 0.0005 that `BenefitAmount.cpp`
+adds before it rounds to a dime. Our side adds nothing before it rounds.
+`compare/causes.py` then holds each special minimum, transitional guarantee and
+reindexed widow(er)'s benefit that sets an amount on SSA's side to the law, also
+when the award has a rule switched off. A family opens when the law doesn't allow
+one of them, and when a recomputation's January increase reaches $1 on one side
+and not on the other. Rounding is no rule, so a benefit that differs by rounding
+alone opens a family too. A cent in an indexed wage that changes no benefit or
+average doesn't.
+
+The labels have these limits:
+
+- We tested them on two saved runs, 10,800 families in all. On 120,000 more
+  people, the ones that `people.generate(family, 2000, seed)` draws for the six
+  families and seeds 1 through 10, we tested the rebuild without SSA's program:
+  where the two ways of rounding differ, and where the program and the law part.
+  A person built by hand at the edge of a rounding step or a rule may still get
+  a wrong label.
+- The rebuild's exact match with SSA's binary arithmetic ends at the edge of a
+  rounding step. A widow's 719.80 × (1 − 21/60 × 0.285) is 647.99995. The rebuild
+  makes that $648.00, and doubles make it $647.90. Indexed wages of $10,875.30,
+  $21,948.60 and $23,840.10 average $1,574 over 36 months, and $1,573 in doubles.
+- No check works out from the record the factor that SSA's detail page prints for
+  a survivor.
+- Our recomputation states a PIA and no payment or family maximum. "Agreed"
+  covers only the PIA there. The rebuild alone checks SSA's payment.
+
 ## Running it
 
 Run from the repository root on macOS:
@@ -59,6 +105,24 @@ UV_CACHE_DIR="$PWD/anypia/work/uv-cache" uv run --with pytest --with hypothesis 
 UV_CACHE_DIR="$PWD/anypia/work/uv-cache" uv run --with pytest --with hypothesis \
   anypia/run_cases.py --count 1000 --seed 0 --output anypia/work/generated.jsonl
 ```
+
+Then run the comparison. `fetch_ours.py` downloads our benefit code and its
+parameters at the commits pinned in `compare/ours.tsv` and checks every file's hash:
+
+```sh
+cd anypia/compare
+export UV_CACHE_DIR="$PWD/../work/uv-cache"
+uv run --python 3.14 --with pytest --with hypothesis --with pyyaml fetch_ours.py
+uv run --python 3.14 --with pytest --with hypothesis --with pyyaml pytest tests
+uv run --python 3.14 --with pytest --with hypothesis --with pyyaml \
+  compare.py --count 300 --seed 0 --output work/seed-0
+uv run --python 3.14 --with pytest --with hypothesis --with pyyaml \
+  compare.py --count 1500 --seed 520317407 --output work/seed-520317407
+```
+
+The last command compares 9,000 families and takes about a quarter of an hour.
+[RESULTS.md](RESULTS.md) says what these two runs found, and `compare/runs/`
+holds their saved answers.
 
 Redirect long test/runner invocations to `anypia/work/` logs and append their
 exit codes, as in the commands recorded in PROGRESS.md. Fetch/build scripts

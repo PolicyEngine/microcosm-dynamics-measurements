@@ -9,8 +9,8 @@ import compare
 from adapter import calculate, ssa_case
 from causes import explain
 from evidence import classify, printed, rebuild, run
-from faults import FAULTS, mutated, planted
-from people import FAMILIES, Person, from_dict, generate
+from faults import FAULTS, LATE_START, mutated, planted
+from people import FAMILIES, Claim, Person, from_dict, generate
 from pinned import BINARY, HERE, cases, run_cases
 from shrink import shrink
 from wage import ordinary
@@ -61,6 +61,18 @@ def test_family_method_codes_alone_do_not_prove_eligibility():
 
 @needs_ssa
 def test_pair_requires_both_switches(tmp_path):
+    saved = json.loads((HERE / "smallest/small_increase+transitional.json").read_text())
+    p = from_dict(saved["person"])
+    row = explain(p, run(p, "recompute", tmp_path, "pair"))
+    assert label(row) == ("disagreed", "small_increase+transitional")
+    for key in ("small_increase", "transitional"):
+        assert row["trials"][key]["ours"] != row["trials"][key]["ssa"]
+    both = row["trials"][row["cause"]]
+    assert both["ours"] == both["ssa"]
+
+
+@needs_ssa
+def test_small_increase_at_paid_rate(tmp_path):
     wages = [10000, 10000, 30000, 20000, 40000, 30000, 50000, 10000, 10000, 30000]
     p = Person(
         date(1930, 1, 2),
@@ -69,13 +81,12 @@ def test_pair_requires_both_switches(tmp_path):
         date(1996, 1, 1),
         date(2000, 5, 1),
     )
-    row = run(p, "recompute", tmp_path, "pair")
+    row = run(p, "recompute", tmp_path, "small")
     assert row["ssa"]["pia"] == "506.20"
-    assert label(explain(p, row)) == ("disagreed", "original_cola+small_increase")
-    for key in ("original_cola", "small_increase"):
-        assert row["trials"][key]["ours"] != row["ssa"]
+    assert label(explain(p, row)) == ("disagreed", "small_increase")
+    assert list(row["trials"]) == ["small_increase"]
     assert row["trials"][row["cause"]]["ours"] == row["ssa"]
-    assert row["ours"]["recomputed"] == "506.30"
+    assert row["ours"]["recomputed"] == "505.80"
 
 
 @needs_ssa
@@ -193,9 +204,31 @@ def test_1999_increase_changes_in_july_2001(tmp_path):
         p = Person(date(1934, 3, 10), "male", wages, date(1999, 3, 1), date(2001, month, 1))
         row = explain(p, run(p, "retired", tmp_path, "july"))
         causes[month] = label(row)
-        assert (row["ours"] == row["ssa"]) == (month >= 7)
-    # All four histories include the two pre-correction Januaries.
-    assert causes == dict.fromkeys((5, 6, 7, 8), ("disagreed", "original_cola"))
+        assert row["ours"] == row["ssa"]
+        assert row["ours"]["pia"] == ("1328.60" if month < 7 else "1329.90")
+    assert causes == dict.fromkeys((5, 6, 7, 8), ("agreed", None))
+
+
+@needs_ssa
+@pytest.mark.parametrize(
+    ("month", "paid", "delayed"),
+    [
+        (date(1999, 11, 1), ("1253.70", "2193.10"), None),
+        # 1,253.70 rises by 2.4 percent, or by 2.5 percent if the paid rate starts late.
+        (date(1999, 12, 1), ("1283.70", "2245.70"), ("1285.00", "2247.90")),
+        (date(2000, 1, 1), ("1283.70", "2245.70"), None),
+    ],
+)
+def test_1999_increase_starts_in_december_1999(tmp_path, month, paid, delayed):
+    wages = {y: 20000 + 500 * (y - 1956) for y in range(1956, 1994)}
+    p = Person(date(1934, 3, 10), "male", wages, date(1999, 3, 1), month)
+    row = explain(p, run(p, "retired", tmp_path, "december"))
+    assert label(row) == ("agreed", None)
+    assert (row["ours"]["pia"], row["ours"]["maximum"]) == paid
+    with planted(LATE_START):
+        row = explain(p, run(p, "retired", tmp_path, "december"))
+    assert (row["ours"]["pia"], row["ours"]["maximum"]) == (delayed or paid)
+    assert label(row) == (("open", None) if delayed else ("agreed", None))
 
 
 @needs_ssa
@@ -265,23 +298,34 @@ def test_witness(path, tmp_path):
     row = explain(person, run(person, saved["family"], tmp_path, "replay"))
     for k in ("ssa", "ours", "raw_output", "checks", "wage_only"):
         assert row[k] == saved[k]
-    if path.stem == "original_cola+reindexed":
-        # Minimization left the worker with only eight quarters. Restore
-        # another 32 before claiming an explanation for payable benefits.
-        assert label(row) == ("currently_only_widow", None)
-        assert row["insurance"] == {"fully": False, "currently": True}
-        wages = {**person.earnings, **dict.fromkeys(range(1981, 1989), 2200)}
-        person = replace(person, earnings=wages)
-        row = explain(person, run(person, saved["family"], tmp_path, "fully"))
-        for trial in row["trials"].values():
-            for key in ("pia", "maximum"):
-                assert trial["ssa"][key] == row["ssa"][key]
-    else:
-        assert row["trials"] == saved["trials"]
+    assert row["trials"] == saved["trials"]
     assert row["bucket"] == saved["bucket"]
     assert row.get("cause") == saved.get("cause")
     if row["bucket"] == "disagreed":
         assert path.stem == row["cause"]
+
+
+@needs_ssa
+def test_reindexed_widow_requires_full_insurance(tmp_path):
+    day = date(2000, 2, 1)
+    widow = Claim("widow", date(1940, 2, 2), day)
+    person = Person(
+        date(1931, 1, 2), "female", {1989: 50000, 1990: 60000}, day, day, (widow,), date(1992, 2, 1)
+    )
+    row = explain(person, run(person, "survivor", tmp_path, "current"))
+    assert label(row) == ("currently_only_widow", None)
+    assert row["insurance"] == {"fully": False, "currently": True}
+    assert row["nonpayable"]["cause"] == "reindexed"
+    assert row["nonpayable"]["ours"]["0.paid"] == "193.00"
+    assert row["nonpayable"]["ssa"]["0.paid"] == "195.00"
+    wages = {**person.earnings, **dict.fromkeys(range(1981, 1989), 2200)}
+    person = replace(person, earnings=wages)
+    row = explain(person, run(person, "survivor", tmp_path, "fully"))
+    assert row["insurance"]["fully"]
+    assert label(row) == ("disagreed", "reindexed")
+    for trial in row["trials"].values():
+        for key in ("pia", "maximum"):
+            assert trial["ssa"][key] == row["ssa"][key]
 
 
 def test_wage_imports_only_standard_library():

@@ -1,14 +1,16 @@
 """One change per switch. Keep the original two answers and all failed trials."""
 
 from dataclasses import dataclass, replace
-from datetime import date, timedelta
+from datetime import timedelta
 from fractions import Fraction
 from itertools import combinations
 
+import checks
 import wage
-from evidence import CALCULATION_ERRORS, calculate_path, displayed, rebuild
+from adapter import ssa_case
+from evidence import CALCULATION_ERRORS, calculate_path, dates, displayed, rebuild, stated
 from people import cohort, fra, shift
-from pinned import QC_AMOUNTS, gross
+from pinned import QC_AMOUNTS, cases, gross
 from shrink import differences
 
 
@@ -19,23 +21,20 @@ class Switch:
     citation: str
     source: str
     method: str = ""
+    # What to say when another method paid more, so that SSA never selected this one.
+    hidden: str = ""
 
 
 CORRECTIONS = {
-    "original_cola": {"undo_correction": True},
     "no_inheritance": {"inherit": False},
     "small_increase": {"accept_small": True},
 }
 
 
+# What SSA's detail page prints beside the amounts it pays.
+PRINTED = ("worker_exact", "dividends", "pias", "coverage_years")
+
 SWITCHES = {
-    "original_cola": Switch(
-        "parameter",
-        "SSA uses 2.4% for December 1999 before July 2001, our history has 2.5%.",
-        "poms_rs_00601_122.html “All payments made before 7/01 were based on the 2.4% "
-        "increase and are considered to be correct.”",
-        "piaparms.h:537-539, piaparms.cpp:99,1383-1386 and ret_history.json 1999",
-    ),
     "no_inheritance": Switch(
         "engine",
         "The batch survivor calculation omits the deceased worker’s delayed credits.",
@@ -48,7 +47,7 @@ SWITCHES = {
         "SSA calculates afresh while the annual fold declines increases below $1.",
         "poms_rs_00605_501.html “The increase in the PIA after the recomputation must equal "
         "at least $1.00.”",
-        "WageInd.cpp:79-102, recompute.py:580-600",
+        "WageInd.cpp:79-102, recompute.py:590-608",
     ),
     "special_minimum": Switch(
         "scope",
@@ -56,6 +55,7 @@ SWITCHES = {
         "42 U.S.C. 415(a)(1)(C)(i)",
         "Pifc.cpp:24-75, SpecMin.cpp:116-144",
         "C",
+        "Without that, SSA would have selected the special minimum.",
     ),
     "transitional": Switch(
         "scope",
@@ -63,6 +63,7 @@ SWITCHES = {
         "42 U.S.C. 415(a)(4)(B)(i)",
         "Pifc.cpp:24-75, TransGuar.cpp:113-121",
         "N",
+        "Without that, SSA would have selected the transitional guarantee.",
     ),
     "reindexed": Switch(
         "scope",
@@ -70,27 +71,27 @@ SWITCHES = {
         "42 U.S.C. 402(e)(2)(B) and poms_rs_00615_302.html",
         "piacal.cpp:205-215",
         "W",
+        "Without that, SSA would have used a higher reindexed widow(er) benefit.",
     ),
 }
 
 
-def verify_award(person, aime, methods, amounts, detail, ordinary):
-    # The transitional guarantee supplies only the PIA and family maximum.
-    pair = (amounts["pia"], amounts["maximum"]) if "N" in methods else None
-    result = wage.award(person, aime, pair)
-    # Act §215(a)(4)(B) requires credited wages, not just a record starting
-    # before 1979. TransGuar.cpp:74–79 tests the record's starting year.
-    birthday = person.birth - timedelta(days=1)
-    before62 = person.death and (person.death.year, person.death.month, person.death.day) < (
-        birthday.year + 62,
-        birthday.month,
-        birthday.day,
-    )
-    if "N" in methods:
-        if sum(a for y, a in person.earnings.items() if y <= 1978) <= 0:
-            raise ValueError("Transitional guarantee requires positive pre-1979 wages")
-        if person.onset or not 1917 <= birthday.year <= 1921 or before62:
-            raise ValueError("Transitional guarantee age or benefit type")
+def join(first, second):
+    """Put two records of one award together. A value that both state has to be the same."""
+    both = first | second
+    for key in first.keys() & second.keys():
+        if isinstance(first[key], dict):
+            both[key] = join(first[key], second[key])
+        elif first[key] != second[key]:
+            raise ValueError(f"Two saved copies of {key} differ")
+    return both
+
+
+def lawful(person, methods, amounts, detail):
+    """Refuse an award that the law doesn't allow. wage.award follows the program instead."""
+    # Act §215(a)(4)(B). TransGuar.cpp:74–79 tests when the record starts, not its wages.
+    if "N" in methods and sum(a for y, a in person.earnings.items() if y <= 1978) <= 0:
+        raise ValueError("Transitional guarantee requires positive pre-1979 wages")
     if "C" in methods:
         # §215(a)(1)(C). Count years reaching a quarter of the old base
         # through 1990 and 15 percent thereafter.
@@ -103,13 +104,24 @@ def verify_award(person, aime, methods, amounts, detail, ordinary):
         if person.benefit.year < 1973 or covered <= 10 or covered != detail["coverage_years"]:
             raise ValueError("Special minimum requires over ten years of coverage")
     if "W" in methods:
+        # ReindWid.cpp:76–90 doesn't test the method of the death PIA.
         if detail["method"] not in {"L", "O", "S"}:
             raise ValueError("RS 00615.302 B.1 requires a 1977 amendment death PIA")
+        birthday = person.birth - timedelta(days=1)
+        before62 = person.death and (person.death.year, person.death.month, person.death.day) < (
+            birthday.year + 62,
+            birthday.month,
+            birthday.day,
+        )
         for i, code in enumerate(methods):
             if code != "W":
                 continue
             m = person.relatives[i]
-            first = m.start.year if m.onset else cohort(m.birth) + 60
+            # RS 00615.302 B.1 and D.1. The first year in which she's 60, or is at least 50 and
+            # disabled. ReindWid.cpp:87–88 takes the year in which a disabled widow claims.
+            first = cohort(m.birth) + 60
+            if m.onset:
+                first = min(first, max(first - 10, m.onset.year))
             if (
                 not before62
                 or "widow" not in m.relationship
@@ -117,36 +129,60 @@ def verify_award(person, aime, methods, amounts, detail, ordinary):
                 or Fraction(amounts[f"{i}.full"]) <= Fraction(amounts["pia"])
             ):
                 raise ValueError("RS 00615.302 reindexed widow eligibility")
-    if detail["method"] in ("N", "C") and Fraction(amounts["pia"]) <= Fraction(ordinary["pia"]):
-        raise ValueError(f"Alternative PIA does not beat wage PIA at {person.benefit}")
-    if not result:
-        raise ValueError(f"Transitional eligibility, PIA or family maximum at {person.benefit}")
-    method, codes, expected = result
+
+
+def verify_award(person, aime, award):
+    methods, detail = award["methods"], award["detail"]
+    lawful(person, methods, award["amounts"], detail)
+    method, codes, expected = wage.award(person, aime)
     if method != detail["method"] or codes != methods:
         raise ValueError(f"SSA method at {person.benefit}")
-    actual = amounts | {k: v for k, v in detail.items() if k != "method"}
+    actual = join(award["amounts"], detail)
+    del actual["method"]
     if expected != actual:
         fields = [k for k in expected.keys() | actual.keys() if expected.get(k) != actual.get(k)]
         if "pias" in fields:
             fields += [k for k, v in expected["pias"].items() if actual["pias"].get(k) != v]
         raise ValueError(f"SSA award at {person.benefit} differs in {sorted(fields)}")
-    return (set(codes) | {method}) - {"L"}
-
-
-def verified_methods(person, row, ordinary=None):
-    ordinary = ordinary or rebuild(person, row)
-    amounts = row["ssa"]
-    aime = row["checks"]["observed_or_inferred"]["aime"]
-    if row["family"] == "recompute":
-        pia = row["retirement"]["pia"]
-        if amounts != {"insured": amounts["insured"], "pia": pia, "recomputed": pia}:
-            raise ValueError("Inconsistent final PIA")
-        amounts = {"insured": amounts["insured"], **row["retirement"]}
-    methods = verify_award(person, aime, row["methods"], amounts, row["detail"], ordinary)
-    dates = [person.claim, *(date(y, 1, 1) for y in wage.januaries(person))]
-    for day, (year, average), award, base in zip(
-        dates, row["annual_aimes"], row["annual_ssa"], ordinary["annual"], strict=True
+    # SSA's own lines state the award once more. Each person has one line, in the order of the
+    # input, and the lines name every amount that the award has to hold beside its detail.
+    lines = cases.parse_output(award["raw_output"])
+    printed = stated(lines)
+    join(award, printed)
+    if (
+        cases.check_beneficiaries(lines, cases.expected_beneficiaries(ssa_case(person)))
+        or award["amounts"].keys() != printed["amounts"].keys()
     ):
+        raise ValueError(f"SSA's lines at {person.benefit} don't state this family's award")
+    return selected(method, codes)
+
+
+def selected(method, codes):
+    """Name the methods that set an amount, apart from the ordinary wage-indexed one."""
+    return (set(codes) | {method}) - {"L", " "}
+
+
+def verified_methods(person, row):
+    amounts = join(row["ssa"], row.get("retirement", {}))
+    named = set(amounts)
+    if row["family"] == "recompute":
+        named = {"insured", "pia", "recomputed"}
+        if amounts.pop("recomputed") != amounts["pia"]:
+            raise ValueError("Inconsistent final PIA")
+    if row["ssa"].keys() != named:
+        raise ValueError("SSA's final award lacks an amount under its own name")
+    control = rebuild(person, row)
+    if row["wage_only"] != (control and displayed(control)):
+        raise ValueError("The saved wage-only control doesn't follow from the record")
+    final = {**row, "date": person.benefit.isoformat(), "amounts": amounts}
+    latest = person.benefit.year, row["checks"]["observed_or_inferred"]["aime"]
+    if row["annual_ssa"][-1]["date"] == final["date"]:
+        join(final, row["annual_ssa"][-1])
+    methods = set()
+    for day, (year, average), award in [
+        (person.benefit, latest, final),
+        *zip(dates(person), row["annual_aimes"], row["annual_ssa"], strict=True),
+    ]:
         if (
             year != day.year
             or award["date"] != day.isoformat()
@@ -154,20 +190,42 @@ def verified_methods(person, row, ordinary=None):
             or award["checks"]["mismatches"]
         ):
             raise ValueError("Missing or inconsistent annual award")
-        methods.update(
-            verify_award(
-                replace(person, benefit=day),
-                average,
-                award["methods"],
-                award["amounts"],
-                award["detail"],
-                base,
-            )
-        )
+        at = replace(person, benefit=day)
+        checks.verify_audit(at, award["checks"])
+        methods |= verify_award(at, average, award)
     return methods
 
 
-def trial(person, row, changes, ordinary, methods, ours):
+def without(person, row, methods):
+    """Work out SSA's award at every date with some of its methods switched off."""
+    schedule = [*zip(dates(person), (a for _, a in row["annual_aimes"]), strict=True)]
+    schedule.append((person.benefit, row["checks"]["observed_or_inferred"]["aime"]))
+    remaining = set()
+    path = []
+    for day, aime in schedule:
+        at = replace(person, benefit=day)
+        method, codes, award = wage.award(at, aime, methods)
+        remaining |= selected(method, codes)
+        detail = {"method": method, **{k: award.pop(k) for k in PRINTED if k in award}}
+        lawful(at, codes, award, detail)
+        path.append({"date": day.isoformat(), "amounts": award, "detail": detail})
+    final = path.pop()
+    ssa = final["amounts"]
+    if row["family"] == "recompute":
+        ssa = {"insured": ssa["insured"], "pia": ssa["pia"], "recomputed": ssa["pia"]}
+    return remaining, {"ssa": ssa, "detail": final["detail"], "annual_ssa": path}
+
+
+def involved(person, row, methods):
+    """Add the methods SSA would turn to once the ones it selected are switched off."""
+    found, new = set(), methods
+    while new:
+        found |= new
+        new = without(person, row, found)[0] - found
+    return found
+
+
+def trial(person, row, changes, ours):
     kwargs = {}
     for change in changes:
         kwargs.update(CORRECTIONS.get(change, {}))
@@ -176,15 +234,23 @@ def trial(person, row, changes, ordinary, methods, ours):
             insured = ours["insured"]
             ours = dict(calculate_path(person, row["family"], insured, **kwargs), insured=insured)
         except gross.FamilyConfigurationUnsupported:
-            return None, None
-    remaining = methods - {SWITCHES[c].method for c in changes}
-    ssa = row["ssa"] if remaining else displayed(ordinary)
-    return {"ssa": ssa, "ours": displayed(ours)}, ours
+            return None, None, None
+    _, ssa = without(person, row, {SWITCHES[c].method for c in changes})
+    pair = {"family": row["family"], "ours": displayed(ours), "annual_ours": ours["annual"]}
+    pair |= {"exact": ours.get("exact"), **ssa}
+    return {"ssa": pair["ssa"], "ours": pair["ours"]}, ours, differences(pair)
 
 
 def explain(person, row):
     try:
         full = None
+        if "payable_indices" in row:
+            # These repeat what the row for the whole household states.
+            again = {k: v for k, v in row["nonpayable"].items() if k in ("ours", "ssa", "refusal")}
+            again |= {k: row[k] for k in ("insurance", "quarters")}
+            whole = row.get("full_family", row)
+            if join(whole, again) != whole:
+                raise ValueError("The nonpayable amounts aren't in the whole household's award")
         if row.get("payable_indices"):
             # The unfiltered run also returned amounts. Verify them separately
             # before judging the eligible members' shares on their own.
@@ -245,13 +311,6 @@ def explain(person, row):
 
 
 def verify_rules(person, row, ours, ordinary, options):
-    # RS 00601.122. Only observations before the correction can be affected.
-    if "original_cola" in options:
-        when = [person.benefit, *(date.fromisoformat(a["date"]) for a in row["annual_ssa"])]
-        event = person.death or person.onset
-        first = min(cohort(person.birth) + 62, event.year if event else person.claim.year)
-        if first >= 2000 or not any(date(1999, 12, 1) <= day < date(2001, 7, 1) for day in when):
-            raise ValueError("December 1999 COLA outside historical window")
     if "no_inheritance" in options:
         # Act §202(w). At least one fully insured month after FRA and before death or 70.
         end = min(shift(person.death, 0), shift(person.birth - timedelta(days=1), 840))
@@ -270,20 +329,12 @@ def verify_rules(person, row, ours, ordinary, options):
             raise ValueError("No inheritable delayed credit")
 
     if row["family"] == "recompute":
-        # RS 00605.501A. Each subset carries its own balance into January.
-        # Scope switches affect SSA's award but leave the wage path unchanged.
-        rules = [name for name in options if name in CORRECTIONS]
-        paths = [ordinary["annual"]]
-        for size in range(1, len(rules) + 1):
-            for subset in combinations(rules, size):
-                paths.append(rebuild(person, row, subset)["annual"])
-        crossed = {}
-        for engine, *others in zip(ours["annual"][1:], *(p[1:] for p in paths), strict=True):
-            gain = engine["increase"]
-            for other in others:
-                if (Fraction(gain) >= 1) != (Fraction(other["increase"]) >= 1):
-                    crossed[str(engine["year"])] = [gain, other["increase"]]
-                    break
+        # RS 00605.501A. Only the $1 rule can change the balance carried into January.
+        crossed = {
+            str(engine["year"]): [engine["increase"], other["increase"]]
+            for engine, other in zip(ours["annual"][1:], ordinary["annual"][1:], strict=True)
+            if (Fraction(engine["increase"]) >= 1) != (Fraction(other["increase"]) >= 1)
+        }
         if crossed:
             row["thresholds"] = crossed
             row["checks"]["mismatches"]["threshold"] = list(map(int, crossed))
@@ -317,13 +368,12 @@ def decide(person, row):
     ordinary = rebuild(person, row)
     if not ordinary:
         raise ValueError("Missing or inconsistent AIME history")
-    methods = verified_methods(person, row, ordinary)
+    methods = verified_methods(person, row)
     row["ssa_verified"] = True
     ours = dict(row["ours"], annual=row["annual_ours"])
     if row["family"] != "recompute":
         ours["exact"] = row["exact"]
-    # RS 00605.501A and RS 00601.122 interact. Check the complete path even
-    # if the two programs eventually converge on the same amount.
+    # Check the complete path even if the two programs eventually converge.
     rules = set(CORRECTIONS)
     if rebuild(person, row, rules, engine=True) != ours:
         raise ValueError("Engine amounts or annual decisions differ from the rebuild")
@@ -336,9 +386,10 @@ def decide(person, row):
             return
         raise ValueError("Different wage-indexed AIMEs")
     options = []
+    needed = involved(person, row, methods)
     for change, spec in SWITCHES.items():
         if spec.method:
-            if spec.method in methods:
+            if spec.method in needed:
                 options.append(change)
         else:
             changed = rebuild(person, row, [change])
@@ -347,7 +398,7 @@ def decide(person, row):
             if changed != ordinary:
                 options.append(change)
     if not methods and ours == ordinary:
-        if not options and row["ours"] == row["ssa"]:
+        if not options and not differences(row):
             row["bucket"] = "agreed"
             del row["trials"]
             return
@@ -357,7 +408,7 @@ def decide(person, row):
     for size in range(1, len(options) + 1):
         for changes in combinations(options, size):
             name = "+".join(changes)
-            test, corrected = trial(person, row, changes, ordinary, methods, ours)
+            test, corrected, unequal = trial(person, row, changes, ours)
             row["trials"][name] = test
             row.setdefault("annual_trials", {})[name] = corrected and corrected["annual"]
             if corrected != rebuild(person, row, rules.difference(changes)):
@@ -365,13 +416,16 @@ def decide(person, row):
             if (
                 test
                 and not row["checks"]["mismatches"]
-                and methods <= {SWITCHES[c].method for c in changes}
+                and not unequal
                 and corrected == ordinary
                 and rebuild(person, row, changes) == ours
             ):
                 row.update(bucket="disagreed", cause=name)
                 if size > 1:
-                    row["why_pair"] = " ".join(SWITCHES[c].sentence for c in changes)
+                    specs = [SWITCHES[c] for c in changes]
+                    hidden = [s for s in specs if s.method and s.method not in methods]
+                    sentences = [s.sentence for s in specs if s not in hidden]
+                    row["why_pair"] = " ".join([*sentences, *(s.hidden for s in hidden)])
                 return
 
     if not row["checks"]["mismatches"]:

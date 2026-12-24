@@ -4,7 +4,7 @@ This repository holds two measurements we use to design Microcosm Dynamics, Poli
 
 ## SSA's Detailed Calculator as a rule test
 
-Does SSA's Detailed Calculator build without its Windows interface, and which benefit rules does it compute? If it builds, we could test Microcosm Dynamics' Social Security rules against it.
+SSA's Detailed Calculator computes one worker's and family's benefits, and SSA's actuaries publish its source code. We built it without its Windows interface and gave 10,800 invented families to it and to Microcosm Dynamics' benefit code. The two programs state the same amounts for 9,225 families, and both find too few work credits in 832 more. We trace the differences in another 675 to five rules. [`anypia/RESULTS.md`](anypia/RESULTS.md) has the rules, an example of each, and the families that stay open. We haven't yet matched SSA's examples to the rules, so we call no rule covered.
 
 Rules we set before the run:
 
@@ -12,7 +12,7 @@ Rules we set before the run:
 - The two programs agree on a generated case when they give the same amounts, to the last digit each reports.
 - We count a disagreement against neither program until a statute or manual citation settles it, and we publish each with the smallest case that shows it.
 
-We have queued the run. We keep SSA's source out of this repository: a script will fetch it and check its hash.
+We keep SSA's source out of this repository. [`anypia/fetch.sh`](anypia/fetch.sh) downloads it and checks its hash.
 
 ## A builder-drift canary
 

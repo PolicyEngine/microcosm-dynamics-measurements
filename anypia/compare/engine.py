@@ -10,7 +10,7 @@ import wage
 
 @contextmanager
 def rankings():
-    # statutory_aime.py:356–364 and recompute.py:524–553 return scalars.
+    # statutory_aime.py:356–364 and recompute.py:528–565 return scalars.
     # Read both the history and the selected values at the actual return.
     calls = []
 

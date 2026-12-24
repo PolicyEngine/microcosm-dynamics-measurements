@@ -22,7 +22,7 @@ def test_offline_restore(tmp_path):
     revisions = fetch(tmp_path, opener=lambda url: BytesIO(sources.pop(url)))
     assert not sources
     assert revisions == fetch(tmp_path, verify=True, opener=None)
-    assert revisions["PolicyEngine/microcosm-dynamics"].startswith("c3b85a40")
+    assert revisions["PolicyEngine/microcosm-dynamics"].startswith("e5ef3a97")
     assert revisions["PolicyEngine/policyengine-us"].startswith("4e4999a3")
     target = tmp_path / "ours" / next(pins())["path"]
     original = target.read_bytes()

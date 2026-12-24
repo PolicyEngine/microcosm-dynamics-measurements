@@ -1,0 +1,293 @@
+{
+  "annual_aimes": [
+    [
+      1994,
+      621
+    ]
+  ],
+  "annual_ours": [
+    {
+      "0.full": "467.70",
+      "0.paid": "334.00",
+      "exact": {
+        "0.adjusted": "334.40",
+        "0.counted": "467.70",
+        "0.factor": "143/200",
+        "0.paid": "334.40",
+        "0.rate": "467.70",
+        "0.standard": "467.70",
+        "aime": 621,
+        "available": "701.90",
+        "base": "405.20",
+        "original": "467.70",
+        "payment_month": "1994-11-01",
+        "subject": "467.70",
+        "total": "334.40",
+        "whole_total": "334.00",
+        "worker_factor": "1"
+      },
+      "insured": true,
+      "maximum": "701.90",
+      "month": 11,
+      "pia": "467.70",
+      "year": 1994
+    }
+  ],
+  "annual_ssa": [
+    {
+      "amounts": {
+        "0.full": "480.20",
+        "0.paid": "343.00",
+        "insured": true,
+        "maximum": "720.80",
+        "pia": "480.00"
+      },
+      "checks": {
+        "eligibility": 1990,
+        "expected": {
+          "aime": 621,
+          "benchmark": 1990,
+          "divisor": 372
+        },
+        "index_witness": true,
+        "indexed_years": 35,
+        "mismatches": {
+          "proof": "ValueError('RS 00615.302 B.1 requires a 1977 amendment death PIA')"
+        },
+        "observed_or_inferred": {
+          "aime": 621,
+          "benchmark": 1990,
+          "divisor": 372,
+          "factor": "0.00000"
+        }
+      },
+      "date": "1994-11-01",
+      "detail": {
+        "coverage_years": 29,
+        "dividends": [
+          [
+            "231326.67",
+            372
+          ]
+        ],
+        "method": "C",
+        "pias": {
+          "Special Minimum": "480.00"
+        }
+      },
+      "methods": [
+        "W"
+      ],
+      "raw_output": "999-99-9999 11/01/1940  480.00  720.80  480.20  343.00 W W  T\n"
+    }
+  ],
+  "bucket": "open",
+  "checks": {
+    "eligibility": 1990,
+    "expected": {
+      "aime": 621,
+      "benchmark": 1990,
+      "divisor": 372
+    },
+    "index_witness": true,
+    "indexed_years": 35,
+    "mismatches": {
+      "proof": "ValueError('RS 00615.302 B.1 requires a 1977 amendment death PIA')"
+    },
+    "observed_or_inferred": {
+      "aime": 621,
+      "benchmark": 1990,
+      "divisor": 372,
+      "factor": "0.00000"
+    }
+  },
+  "detail": {
+    "coverage_years": 29,
+    "dividends": [
+      [
+        "231326.67",
+        372
+      ]
+    ],
+    "method": "C",
+    "pias": {
+      "Special Minimum": "480.00"
+    }
+  },
+  "differences": [
+    "0.full",
+    "0.paid",
+    "1994-11-01.0.full",
+    "1994-11-01.0.paid",
+    "1994-11-01.maximum",
+    "1994-11-01.pia",
+    "maximum",
+    "pia"
+  ],
+  "exact": {
+    "0.adjusted": "334.40",
+    "0.counted": "467.70",
+    "0.factor": "143/200",
+    "0.paid": "334.40",
+    "0.rate": "467.70",
+    "0.standard": "467.70",
+    "aime": 621,
+    "available": "701.90",
+    "base": "405.20",
+    "original": "467.70",
+    "payment_month": "1994-11-01",
+    "subject": "467.70",
+    "total": "334.40",
+    "whole_total": "334.00",
+    "worker_factor": "1"
+  },
+  "family": "survivor",
+  "fingerprint": "a2ce5cefb31fdf852cc8fd2c8aab857ec8e438b4a2dcf2b3b04b2f18b81ff0f8",
+  "insurance": {
+    "currently": true,
+    "fully": true
+  },
+  "kind": "survivor",
+  "limits": [
+    "SSA reports only the combined insured flag. SSA quarter counts are unchecked.",
+    "SSA does not print pre-dollar auxiliary payments.",
+    "The implied indexing year is a separate diagnostic from SSA's printed wages.",
+    "SSA award verification incomplete. Some PIAs or dividends may be unchecked.",
+    "Agreement covers benefit amounts. It does not verify every step our code took. An error that changes no amount for a family can go undetected for that family.",
+    "SSA's printed regular earnings are not compared with the input file."
+  ],
+  "messages": [],
+  "methods": [
+    "W"
+  ],
+  "ours": {
+    "0.full": "467.70",
+    "0.paid": "334.00",
+    "insured": true,
+    "maximum": "701.90",
+    "pia": "467.70"
+  },
+  "person": {
+    "benefit": "1994-11-01",
+    "birth": "1933-01-01",
+    "claim": "1994-11-01",
+    "death": "1990-11-01",
+    "earnings": {
+      "1959": 1200,
+      "1960": 1200,
+      "1961": 1200,
+      "1962": 1200,
+      "1963": 1200,
+      "1964": 1200,
+      "1965": 1200,
+      "1966": 1700,
+      "1967": 1700,
+      "1968": 2000,
+      "1969": 2000,
+      "1970": 2000,
+      "1971": 2000,
+      "1972": 2300,
+      "1973": 2800,
+      "1974": 3400,
+      "1975": 3600,
+      "1976": 3900,
+      "1977": 4200,
+      "1978": 4600,
+      "1981": 7000,
+      "1982": 8000,
+      "1983": 9000,
+      "1984": 9000,
+      "1985": 10000,
+      "1986": 10000,
+      "1987": 10000,
+      "1988": 11700,
+      "1989": 12400
+    },
+    "onset": null,
+    "relatives": [
+      {
+        "birth": "1940-11-01",
+        "onset": "1994-03-01",
+        "relationship": "disabled_widow",
+        "start": "1994-11-01"
+      }
+    ],
+    "sex": "male"
+  },
+  "quarters": {
+    "1937": 0,
+    "1938": 0,
+    "1939": 0,
+    "1940": 0,
+    "1941": 0,
+    "1942": 0,
+    "1943": 0,
+    "1944": 0,
+    "1945": 0,
+    "1946": 0,
+    "1947": 0,
+    "1948": 0,
+    "1949": 0,
+    "1950": 0,
+    "1951": 0,
+    "1952": 0,
+    "1953": 0,
+    "1954": 0,
+    "1955": 0,
+    "1956": 0,
+    "1957": 0,
+    "1958": 0,
+    "1959": 4,
+    "1960": 4,
+    "1961": 4,
+    "1962": 4,
+    "1963": 4,
+    "1964": 4,
+    "1965": 4,
+    "1966": 4,
+    "1967": 4,
+    "1968": 4,
+    "1969": 4,
+    "1970": 4,
+    "1971": 4,
+    "1972": 4,
+    "1973": 4,
+    "1974": 4,
+    "1975": 4,
+    "1976": 4,
+    "1977": 4,
+    "1978": 4,
+    "1979": 0,
+    "1980": 0,
+    "1981": 4,
+    "1982": 4,
+    "1983": 4,
+    "1984": 4,
+    "1985": 4,
+    "1986": 4,
+    "1987": 4,
+    "1988": 4,
+    "1989": 4,
+    "1990": 0
+  },
+  "raw_output": "999-99-9999 11/01/1940  480.00  720.80  480.20  343.00 W W  T\n",
+  "run_id": "d2bb37d9a9ba4609b0b10164c27d2df6",
+  "shrink_attempts": 121,
+  "source": "survivor-358",
+  "ssa": {
+    "0.full": "480.20",
+    "0.paid": "343.00",
+    "insured": true,
+    "maximum": "720.80",
+    "pia": "480.00"
+  },
+  "status": "ran",
+  "trials": {},
+  "wage_only": {
+    "0.full": "467.70",
+    "0.paid": "334.00",
+    "insured": true,
+    "maximum": "701.90",
+    "pia": "467.70"
+  }
+}

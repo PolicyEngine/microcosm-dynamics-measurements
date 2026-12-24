@@ -12,6 +12,7 @@ import adapter
 import evidence
 import wage
 from causes import explain
+from faults import EARLY_COLA, planted
 from people import Person, generate
 from pinned import benefits, coverage, gross, recompute, run_cases
 
@@ -117,8 +118,8 @@ def test_yearly_credits_despite_same_flag(tmp_path):
 def test_only_payable_survivors_share(tmp_path):
     p = example("survivor", 1966)
     row = compare(p, "survivor", tmp_path)
-    assert label(row) == ("disagreed", "original_cola")
-    assert (row["ours"]["0.paid"], row["ssa"]["0.paid"]) == ("437.00", "436.00")
+    assert label(row) == ("agreed", None)
+    assert row["ours"]["0.paid"] == row["ssa"]["0.paid"] == "436.00"
     assert row["nonpayable"]["ours"]["1.paid"] == "416.00"
     assert row["payable_indices"] == [2, 3]
     row["full_family"]["exact"]["1.paid"] = "416.01"
@@ -128,9 +129,19 @@ def test_only_payable_survivors_share(tmp_path):
 
 
 def test_special_minimum_cannot_support_reindexing(tmp_path):
-    row = compare(example("survivor", 371), "survivor", tmp_path)
-    assert set(row["methods"]) == {"C", "W"}
-    assert label(row) == ("open", None)
+    # The program gives the widow the reindexed benefit above the special minimum
+    # (ReindWid.cpp:76–90), so the rebuild does too. RS 00615.302 B.1 doesn't allow it.
+    p = example("survivor", 371)
+    healthy = compare(p, "survivor", tmp_path)
+    assert set(healthy["methods"]) == {"C", "W"}
+    aime = healthy["checks"]["observed_or_inferred"]["aime"]
+    assert wage.award(p, aime)[1] == healthy["methods"]
+    with planted("withhold reindexing above a special minimum"):
+        assert "W" not in wage.award(p, aime)[1]
+        planted_row = compare(p, "survivor", tmp_path)
+    for row in (healthy, planted_row):
+        assert label(row) == ("open", None)
+        assert "RS 00615.302 B.1" in row["checks"]["mismatches"]["proof"]
 
 
 def test_early_rounding_outside_scope(tmp_path):
@@ -142,20 +153,25 @@ def test_early_rounding_outside_scope(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("family", "index"),
+    ("family", "seed", "index", "cause"),
     [
-        ("retired", 70),
-        ("retired_family", 50),
-        ("survivor", 18),
-        ("disabled", 61),
-        ("insured", 51),
+        ("retired", 20261216, 70, None),
+        ("retired_family", 20261216, 50, None),
+        ("survivor", 20261216, 18, None),
+        ("disabled", 20261216, 61, None),
+        ("insured", 20261216, 51, None),
+        ("retired", 0, 218, "special_minimum"),
+        ("retired_family", 0, 162, "special_minimum"),
+        ("survivor", 0, 47, "reindexed"),
+        ("disabled", 0, 54, "special_minimum"),
+        ("insured", 20261216, 402, "transitional"),
     ],
 )
-def test_complete_history(family, index, tmp_path):
-    p = example(family, index)
+def test_complete_history(family, seed, index, cause, tmp_path):
+    p = list(generate(family, index + 1, seed))[-1]
     row = compare(p, family, tmp_path)
-    assert label(row) == ("disagreed", "original_cola")
-    assert row["ours"] == row["ssa"]
+    assert label(row) == ("disagreed" if cause else "agreed", cause)
+    assert (row["ours"] == row["ssa"]) == (cause is None)
     missing = {"status": "crashed", "raw_output": "", "messages": []}
     with patch.object(evidence, "observe", return_value=(missing, True)):
         assert label(compare(p, family, tmp_path)) == ("open", None)
@@ -210,23 +226,21 @@ def test_complete_record_pia(tmp_path):
 
 
 def test_complete_widows_with_stale_method(tmp_path):
-    p = example("survivor", 371)
-    p = replace(p, relatives=p.relatives[:2])
+    # A widow and two children whom the law allows the special minimum. The rebuild names
+    # another method for the worker, and leaves every amount and every relative's method alone.
+    p = list(generate("survivor", 218, 520317407))[-1]
     award = wage.award
+    assert label(compare(p, "survivor", tmp_path)) == ("disagreed", "special_minimum+reindexed")
 
     def stale(*args):
         _, codes, amounts = award(*args)
         return "L", codes, amounts
 
-    # Both the eligibility check and the returned code see the same stale L.
-    with (
-        patch.object(wage, "reindex_allowed", return_value=True),
-        patch.object(wage, "award", stale),
-    ):
+    with patch.object(wage, "award", stale):
         row = compare(p, "survivor", tmp_path)
-    assert row["methods"] == ["W", "W"]
+    assert (row["detail"]["method"], row["methods"]) == ("C", ["C", "C", "C"])
     assert label(row) == ("open", None)
-    assert row["detail"]["method"] == "C"
+    assert "SSA method at" in row["checks"]["mismatches"]["proof"]
 
 
 def test_complete_payment_month(tmp_path):
@@ -283,11 +297,15 @@ def test_complete_indexed_penny(tmp_path, index):
 
 
 def test_complete_threshold_conflict(tmp_path):
-    row = compare(host("recompute", 1334), "recompute", tmp_path)
+    p = host("recompute", 1334)
+    healthy = compare(p, "recompute", tmp_path)
+    assert label(healthy) == ("agreed", None)
+    assert healthy["annual_ours"][1]["increase"] == "1.00"
+    with planted(EARLY_COLA):
+        row = compare(p, "recompute", tmp_path)
     assert label(row) == ("open", None)
     assert row["annual_ours"][1]["increase"] == "0.90"
-    assert row["annual_trials"]["original_cola"][1]["increase"] == "1.00"
-    assert row["checks"]["mismatches"]["threshold"] == [2000]
+    assert "rebuild" in row["checks"]["mismatches"]["proof"]
 
 
 def test_complete_minimum_and_w(tmp_path):
@@ -302,7 +320,7 @@ def test_complete_stale_cause(tmp_path):
     p = example("retired", 1)
     row = compare(p, "retired", tmp_path)
     assert label(row) == ("agreed", None)
-    row.update(bucket="refused_ours", refusal="unsupported", cause="original_cola")
+    row.update(bucket="refused_ours", refusal="unsupported", cause="special_minimum")
     assert label(explain(p, row)) == ("refused_ours", None)
 
 
@@ -310,6 +328,6 @@ def test_complete_limits(tmp_path):
     row = compare(multiyear(), "recompute", tmp_path)
     assert label(row) == ("disagreed", "transitional")
     limits = " ".join(row["limits"])
-    assert "borrows SSA's PIA and family maximum" in limits
+    assert "borrows" not in limits
     assert "combined insured flag" in limits and "quarter counts are unchecked" in limits
     assert "no worker payment or family maximum" in limits

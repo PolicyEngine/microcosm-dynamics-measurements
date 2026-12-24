@@ -27,11 +27,11 @@ def detail_values(text):
     }, values
 
 
-def implicit_year(indexed, wages):
+def implicit_year(indexed, person):
     # The first changed wage identifies an index only if it can have
     # come from just one historical NAWI, at printed cent precision.
     for y in sorted(indexed):
-        value = wages.get(y, 0)
+        value = min(person.earnings.get(y, 0), wage.BASE.get(y, 0))
         if not value or indexed[y] == f"{value:.2f}":
             continue
         matches = [
@@ -55,35 +55,69 @@ def implicit_months(factor, annual):
     return [round((1 - f) * 180), 0]
 
 
-def check(person, result, details, engine=None):
-    actual, indexed = detail_values(details)
-    year = eligibility(person)
-    rounded, divisor, average = wage.indexed(person)
-    raw, _, unrounded = wage.indexed(person, True)
+def credit_rate(person):
+    return Fraction(str(PARAMS.delayed_credit_annual_rate(cohort(person.birth))))
+
+
+def expect(person):
+    """Work out from the record what the report has to show."""
+    rounded, divisor, _ = wage.indexed(person)
+    _, _, unrounded = wage.indexed(person, True)
     expected = {"divisor": divisor, "aime": unrounded}
+    if implicit_year({y: wage.money(a) for y, a in rounded.items()}, person):
+        expected["benchmark"] = eligibility(person)
     if not person.death:
-        worker = result["benefits"][0]
-        actual["age"] = worker["age_years"] * 12 + worker["age_months"]
         expected["age"] = distance(attained(person.birth, 0), person.benefit)
         early = credits = 0
         if not person.onset:
             early = reduction(person.birth, person.claim)
             credits = credit_months(person)
-        rate = Fraction(str(PARAMS.delayed_credit_annual_rate(cohort(person.birth))))
         factor = (
             1
             - Fraction(min(36, early), 180)
             - Fraction(max(0, early - 36), 240)
-            + rate * credits / 12
+            + credit_rate(person) * credits / 12
         )
         expected["factor"] = f"{float(factor):.5f}"
         expected["early_and_delayed"] = [early, credits]
+    return expected
+
+
+def verify_audit(person, audit):
+    """Hold a saved audit to the record, so that no verdict rests on the audit's own word."""
+    expected = expect(person)
+    year = expected.get("benchmark")
+    # SSA averages earnings rounded to the cent. Our code averages them unrounded.
+    rounded, _, ssa = wage.indexed(person)
+    unrounded, _, ours = wage.indexed(person, True)
+    pairs = {str(y): [f"{unrounded[y]:.2f}", wage.money(a)] for y, a in rounded.items()}
+    pennies = {k: pair for k, pair in {**pairs, "aime": [ours, ssa]}.items() if pair[0] != pair[1]}
+    observed = expected | {"aime": ssa, "benchmark": year}
+    if (
+        audit["expected"] != expected
+        or any(audit["observed_or_inferred"].get(k) != v for k, v in observed.items())
+        or audit["eligibility"] != eligibility(person)
+        or audit["index_witness"] != (year is not None)
+        or audit.get("indexed_penny", {}) != pennies
+    ):
+        raise ValueError(f"The saved audit at {person.benefit} doesn't follow from the record")
+
+
+def check(person, result, details, engine=None):
+    actual, indexed = detail_values(details)
+    year = eligibility(person)
+    rounded, divisor, average = wage.indexed(person)
+    raw, _, unrounded = wage.indexed(person, True)
+    expected = expect(person)
+    if not person.death:
+        worker = result["benefits"][0]
+        actual["age"] = worker["age_years"] * 12 + worker["age_months"]
+        rate = credit_rate(person)
         actual["early_and_delayed"] = implicit_months(actual.get("factor"), rate)
     # Infer the benchmark independently of the AIME calculation.
-    inferred = implicit_year(indexed, {y: min(a, wage.BASE[y]) for y, a in person.earnings.items()})
+    inferred = implicit_year(indexed, person)
     if inferred is not None:
         actual["benchmark"] = inferred
-        expected["benchmark"] = year
     mismatches = {k: [v, actual.get(k)] for k, v in expected.items() if v != actual.get(k)}
     # Both histories must be independently correct, including years outside
     # the top computation years. SSA pads its table with zeroes.
@@ -176,7 +210,8 @@ def award_detail(person, result, text):
     elif title:
         raise ValueError("Conflicting SSA method")
     else:
-        method = "L"
+        # PiaCal::setHighPia finds no method when every amount is zero.
+        method = "L" if Fraction(pia) else " "
     if (
         when != person.benefit.strftime("%m/%Y")
         or pia.rstrip("*") != result["primary_insurance_amount"]
@@ -205,14 +240,9 @@ def award_detail(person, result, text):
     rows = re.findall(r"^ *Family Member (.+)$", text, re.MULTILINE)
     members = [r for r in result["benefits"] if r["role"] != "worker"]
     for i, (line, row) in enumerate(zip(rows, members, strict=True), 1):
-        if line.replace(",", "").split() != [
-            str(i),
-            result["primary_insurance_amount"],
-            result["maximum_family_benefit"],
-            row["full_benefit"],
-            row["benefit"],
-            row["method"],
-            row["bic"].strip(),
-        ]:
+        amounts = result["primary_insurance_amount"], result["maximum_family_benefit"]
+        fields = str(i), *amounts, row["full_benefit"], row["benefit"], row["method"], row["bic"]
+        # OnePage.cpp:217–229 leaves a gap where a relative has no method.
+        if line.replace(",", "").split() != " ".join(fields).split():
             raise ValueError("SSA family detail")
     return detail

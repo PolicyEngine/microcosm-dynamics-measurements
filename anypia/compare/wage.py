@@ -4,7 +4,7 @@ import re
 from dataclasses import replace
 from datetime import date, timedelta
 from fractions import Fraction as F
-from math import ceil
+from math import ceil, floor
 from pathlib import Path
 
 VENDOR = Path(__file__).resolve().parents[1] / "vendor/oactobjs32"
@@ -123,6 +123,12 @@ def dime(value):
     return F(int(value * 10), 10)
 
 
+def ssa_dime(value):
+    # BenefitAmount.cpp:38–39. For 1982 and later the program adds 0.0005 to ten times the
+    # amount before it rounds down. Only award and the functions that serve it round this way.
+    return dime(value + F(1, 20000))
+
+
 def money(value):
     cents = value * 100
     if int(cents) != cents:
@@ -130,13 +136,13 @@ def money(value):
     return f"{int(cents) // 100}.{int(cents) % 100:02d}"
 
 
-def brackets(amount, points, rates):
+def brackets(amount, points, rates, down):
     total = 0
     previous = 0
     for point, percent in zip((*points, amount), rates, strict=True):
         total += max(0, min(amount, point) - previous) * percent
         previous = point
-    return dime(F(total, 100))
+    return down(F(total, 100))
 
 
 def scaled(year, *points):
@@ -148,25 +154,32 @@ def end_year(p):
     return p.benefit.year + (p.benefit.month == 12)
 
 
-def increase(person, year, pia, aime=None, rates=None, through=None):
-    maximum = brackets(pia, scaled(year, 230, 332, 433), (150, 272, 134, 175))
+def increase(person, year, pia, aime=None, through=None, down=dime):
+    maximum = brackets(pia, scaled(year, 230, 332, 433), (150, 272, 134, 175), down)
     if person.onset:
-        maximum = dime(max(pia, min(pia * F(3, 2), aime * F(85, 100))))
-    rates = rates or effective_rates(date(through, 1, 1) if through else person.benefit)
+        maximum = down(max(pia, min(pia * F(3, 2), aime * F(85, 100))))
+    rates = effective_rates(date(through, 1, 1) if through else person.benefit)
     end = through or end_year(person)
     for y in range(year, end):
-        pia = dime(pia * (1 + rates[y] / 100))
-        maximum = dime(maximum * (1 + rates[y] / 100))
+        pia = down(pia * (1 + rates[y] / 100))
+        maximum = down(maximum * (1 + rates[y] / 100))
     return pia, maximum
 
 
-def ordinary(person, year, aime, rates=None, through=None):
+def ordinary(person, year, aime, through=None, down=dime):
     # WageInd.cpp:137-161, PiaMethod.cpp:382-463.
     if year < 1983:
         # BenefitAmount.cpp:14–52 rounds the initial amount up before 1983.
         raise ValueError("Downward PIA rounding requires eligibility in 1983 or later")
-    pia = brackets(aime, scaled(year, 180, 1085), (90, 32, 15))
-    return increase(person, year, pia, aime, rates, through)
+    pia = brackets(aime, scaled(year, 180, 1085), (90, 32, 15), down)
+    return increase(person, year, pia, aime, through, down)
+
+
+def ssa_indexed(amount, year, base):
+    # WageIndGeneral.cpp:120–126 works in doubles, in this order. An exact half cent can come
+    # out just under the half there, and then it rounds down.
+    value = float(NAWI[base]) * float(amount) / float(NAWI[year])
+    return F(floor(value * 100.0 + 0.5), 100)
 
 
 def indexed(p, unrounded=False, *, exact=False):
@@ -185,7 +198,7 @@ def indexed(p, unrounded=False, *, exact=False):
             elif unrounded:
                 amount = float(amount) * float(NAWI[benchmark]) / float(NAWI[y])
             else:
-                amount = F(int(amount * NAWI[benchmark] / NAWI[y] * 100 + F(1, 2)), 100)
+                amount = ssa_indexed(amount, y, benchmark)
         values[y] = amount
     elapsed = eligibility(p) - max(1951, born(p.birth) // 12 + 22)
     count = max(2, elapsed - (min(5, elapsed // 5) if p.onset else 5))
@@ -206,20 +219,24 @@ def minimum(p):
     # SpecMin.cpp, piaparmsLC.cpp:1108–1154. Pay $11.50 per year 11 through 30.
     covered = years_of_coverage(p)
     pia = F(23, 2) * min(20, max(0, covered - 10))
-    maximum = F(ceil(pia * 15), 10)
+
+    def up(value):
+        return F(ceil(value * 10), 10)
+
+    maximum = up(pia * F(3, 2))
     rates = effective_rates(p.benefit)
     for y in range(1979, end_year(p)):
         # BenefitAmount.cpp rounds up through 1981. applyColaMfb has a 150% floor.
-        rounding = ceil if y < 1982 else int
+        rounding = up if y < 1982 else ssa_dime
         factor = 1 + rates[y] / 100
-        pia = F(rounding(pia * factor * 10), 10)
-        maximum = F(rounding(max(maximum * factor * 10, pia * 15)), 10)
+        pia = rounding(pia * factor)
+        maximum = rounding(max(maximum * factor, pia * F(3, 2)))
     return pia, maximum
 
 
 def old_pia(a):
     # OldPia.cpp:74–189,225–465. December 1978 table for the transitional
-    # comparison, including the downward extension for eligibility after 1981.
+    # guarantee, including the downward extension for eligibility after 1981.
     if a <= 75:
         return F(ceil(F(1218 * a, 76)), 10)
 
@@ -251,24 +268,33 @@ def old_pia(a):
     return pia
 
 
-def other_amounts(p, before, minimum_pia, nonfreeze):
+def guarantee(p, before):
+    # TransGuar.cpp:66–123. Age 62 in 1979 through 1983, a retirement or a
+    # death at 62 or later, and a record that starts before 1979. The program
+    # applies the maximum formula for the eligibility year to the PIA.
+    year = eligibility(p)
+    if p.onset or before or not 1979 <= year < 1984 or min(p.earnings) >= 1979:
+        return None
+    months = indexed(p)[1]
+    wages = [min(a, BASE[y]) for y, a in p.earnings.items() if y < year]
+    total = sum(sorted(wages, reverse=True)[: months // 12])
+    pia = old_pia(int(total // months))
+    return [money(total), months], increase(p, year, pia, down=ssa_dime)
+
+
+def other_amounts(p, transitional, minimum_pia, nonfreeze):
     # OnePage.cpp:98–138,171–184. With no prior disability or earnings
     # after onset the non-freeze computation has the same base years.
-    year = eligibility(p)
     indexed_years, months, _ = indexed(p)
     total = sum(sorted(indexed_years.values(), reverse=True)[: months // 12])
     dividends = [[money(total), months]]
     pias = {"Special Minimum": money(minimum_pia)}
     if nonfreeze is not None:
         pias["Wage-Indexed Formula Non-Freeze (1977 Act)"] = money(nonfreeze)
-    # TransGuar.cpp:74–79 prints the method for a pre-1979 record even
-    # without positive wages. Eligibility for the award is checked separately.
-    if not p.onset and not before and 1979 <= year < 1984 and min(p.earnings) < 1979:
-        wages = [min(a, BASE[y]) for y, a in p.earnings.items() if y < year]
-        total = sum(sorted(wages, reverse=True)[: months // 12])
-        dividends.insert(0, [money(total), months])
-        pia = old_pia(int(total // months))
-        pias["Transitional Guarantee (1977 Act)"] = money(increase(p, year, pia)[0])
+    if transitional is not None:
+        dividend, (pia, _) = transitional
+        dividends.insert(0, dividend)
+        pias["Transitional Guarantee (1977 Act)"] = money(pia)
     return {"dividends": dividends, "pias": pias, "coverage_years": years_of_coverage(p)}
 
 
@@ -281,13 +307,13 @@ def widow_pia(p, m):
     cohort = born(p.birth) // 12
     year = min(cohort + 62, max(p.death.year, first))
     n = max(2, eligibility(p) - max(1951, cohort + 22) - 5)
-    cents = []
+    values = []
     for y, amount in p.earnings.items():
         if y <= p.death.year:
-            ratio = NAWI[year - 2] / NAWI[y] if y < year - 2 else 1
-            cents.append(int(min(amount, BASE[y]) * ratio * 100 + F(1, 2)))
-    aime = sum(sorted(cents, reverse=True)[:n]) // (1200 * n)
-    return ordinary(p, year, aime)[0]
+            amount = min(amount, BASE[y])
+            values.append(ssa_indexed(amount, y, year - 2) if y < year - 2 else amount)
+    aime = sum(sorted(values, reverse=True)[:n]) // (12 * n)
+    return ordinary(p, year, aime, down=ssa_dime)[0]
 
 
 def survivors(p, base, reindex):
@@ -300,27 +326,31 @@ def survivors(p, base, reindex):
     return {
         "pia": base["pia"],
         "insured": base["insured"],
-        **family(p, pia, maximum, widows=widows),
+        **family(p, pia, maximum, widows=widows, down=ssa_dime),
     }
 
 
-def reindex_allowed(method):
-    # RS 00615.302 B.1. The winning death PIA must use a 1977 amendment method.
-    return method in {"L", "O", "S"}
-
-
-def winner(p, pia, maximum, transitional):
-    # PiaCal::setHighPia. Select the amount and method together.
+def winner(p, pia, maximum, transitional, without=()):
+    # PiaCal::setHighPia and setHighMfb. The highest PIA brings its own method
+    # and maximum. PiaCalPL.cpp:84–99 sets the order that breaks a tie. The search
+    # starts from zero, so a record with no amount above zero has no method.
+    method = "L" if pia > 0 else " "
+    if transitional is not None and "N" not in without and transitional[0] > pia:
+        method, (pia, maximum) = "N", transitional
     minimum_pia, minimum_max = minimum(p)
-    if minimum_pia > pia:
+    if "C" not in without and minimum_pia > pia:
         # PiaMethod.cpp:399. The disability maximum has the winning PIA as a floor.
         limit = max(maximum, minimum_pia) if p.onset else minimum_max
         return "C", minimum_pia, limit, pia, minimum_pia
-    return "N" if transitional is not None else "L", pia, maximum, None, minimum_pia
+    return method, pia, maximum, None, minimum_pia
 
 
-def award(p, aime, transitional=None):
-    """Reconstruct the printed family and identify the methods needed to explain it."""
+def award(p, aime, without=()):
+    """Reconstruct what SSA's program prints, whether or not the law allows it.
+
+    With some methods switched off, reconstruct what it would have printed instead.
+    causes.lawful holds every award to the law.
+    """
     year = eligibility(p)
     adjusted = p.birth - timedelta(days=1)
     before = p.death and (p.death.year - 62, p.death.month, p.death.day) < (
@@ -328,24 +358,8 @@ def award(p, aime, transitional=None):
         adjusted.month,
         adjusted.day,
     )
-    pia, maximum = ordinary(p, year, aime)
-    if transitional is not None:
-        if not (
-            1979 <= year <= 1983
-            and not p.onset
-            and not before
-            and any(y < 1979 and a > 0 for y, a in p.earnings.items())
-        ):
-            return None
-        # TransGuar.cpp:113–121. Take exactly pia and maximum from SSA. Reverse
-        # the COLAs to check that both can come from the same initial PIA.
-        pair = tuple(map(F, transitional))
-        initial = pair[0]
-        for y in reversed(range(year, end_year(p))):
-            initial = F(ceil(initial * 10 / (1 + effective_rates(p.benefit)[y] / 100)), 10)
-        if pair[0] <= pia or dime(pair[0]) != pair[0] or increase(p, year, initial) != pair:
-            return None
-        pia, maximum = pair
+    pia, maximum = ordinary(p, year, aime, down=ssa_dime)
+    transitional = guarantee(p, before)
     flags, _ = insurance(p)
     nonfreeze = None
     if p.onset:
@@ -354,20 +368,26 @@ def award(p, aime, transitional=None):
         # at the first full month of disability, when the waiting period starts.
         start = month(p.onset) + (p.onset.day != 1)
         waiting = date(start // 12, start % 12 + 1, 1)
+        if eligibility(replace(p, onset=waiting)) != year:
+            # WageIndNonFreeze.cpp:80,117 uses the year in which the waiting period starts.
+            raise ValueError("The non-freeze computation starts from another year")
         if insurance(replace(p, onset=waiting))[0]["disability"]:
             nonfreeze = pia
-    method, pia, maximum, support, minimum_pia = winner(p, pia, maximum, transitional)
+    method, pia, maximum, support, minimum_pia = winner(
+        p, pia, maximum, transitional and transitional[1], without
+    )
     expected = {"insured": any(flags.values()), "pia": money(pia), "maximum": money(maximum)}
     if p.death:
-        expected = survivors(p, expected, before and reindex_allowed(method))
+        # ReindWid.cpp:76–90, piacal.cpp:205–215. Any winner, or none, can lose to W.
+        expected = survivors(p, expected, "W" not in without and before)
         codes = ["W" if F(expected[f"{i}.full"]) > pia else method for i in range(len(p.relatives))]
     else:
-        expected.update(family(p, pia, maximum, support=support))
+        expected.update(family(p, pia, maximum, support=support, down=ssa_dime))
         codes = [method] * (1 + len(p.relatives))
     exact = expected.pop("exact")
     if not p.death:
         expected["worker_exact"] = exact["worker"]
-    expected.update(other_amounts(p, before, minimum_pia, nonfreeze))
+    expected.update(other_amounts(p, transitional, minimum_pia, nonfreeze))
     return method, codes, expected
 
 
@@ -393,9 +413,7 @@ def alternative(person, aime, rules=(), history=None):
     if aime is None:
         return None
     year = eligibility(person)
-    revised = "original_cola" in rules
-    rates = REVISED if revised else effective_rates(person.benefit)
-    pia, maximum = ordinary(person, year, aime, rates)
+    pia, maximum = ordinary(person, year, aime)
     flags, _ = insurance(person)
     result = {"insured": any(flags.values()), "pia": money(pia)}
     if history is None:
@@ -409,22 +427,20 @@ def alternative(person, aime, rules=(), history=None):
         return None
     # RS 00605.501A. Compare both bases with COLAs through the same January.
     balance = history[0][1]
-    claim_rates = REVISED if revised else effective_rates(person.claim)
-    through = person.claim.year + (person.claim.month == 12)
+    claim = replace(person, benefit=person.claim)
     annual = [
         {
             "year": person.claim.year,
             "month": person.claim.month,
             "aime": balance,
             "base": money(ordinary(person, year, balance, through=year)[0]),
-            "pia": money(ordinary(person, year, balance, claim_rates, through)[0]),
+            "pia": money(ordinary(claim, year, balance)[0]),
         }
     ]
     for january, candidate in history[1:]:
         if candidate < balance:
             return None
-        then = REVISED if revised else effective_rates(date(january, 1, 1))
-        new, old = (ordinary(person, year, a, then, january)[0] for a in (candidate, balance))
+        new, old = (ordinary(person, year, a, through=january)[0] for a in (candidate, balance))
         earned = person.earnings.get(january - 1, 0)
         accept = "small_increase" not in rules or (earned and new - old >= 1)
         if accept:
@@ -443,11 +459,11 @@ def alternative(person, aime, rules=(), history=None):
                 "increase": money(new - old),
             }
         )
-    final = ordinary(person, year, balance, rates)[0]
+    final = ordinary(person, year, balance)[0]
     return dict(result, recomputed=money(final), annual=annual)
 
 
-def family(person, pia, maximum, *, credit=0, support=None, widows=None):
+def family(person, pia, maximum, *, credit=0, support=None, widows=None, down=dime):
     exact = {"payment_month": person.benefit.isoformat(), "worker_factor": "1"}
     result = {"maximum": money(maximum), "exact": exact}
     worker = 0
@@ -459,7 +475,7 @@ def family(person, pia, maximum, *, credit=0, support=None, widows=None):
         if not person.onset:
             factor += delayed(person)
         # piacal.cpp:139–145,336–345. Only the support PIA earns delayed credits.
-        worker = dime(
+        worker = down(
             max(pia, support * factor) if support is not None and factor > 1 else pia * factor
         )
         exact["worker"] = money(worker)
@@ -469,7 +485,7 @@ def family(person, pia, maximum, *, credit=0, support=None, widows=None):
         share = F(1, 2)
         if person.death:
             share = 1 + credit if "widow" in member.relationship else F(3, 4)
-        fulls.append(widows[i] if widows and i in widows else dime(share * pia))
+        fulls.append(widows[i] if widows and i in widows else down(share * pia))
 
     # RS 00615.756. Share one pool before age reductions. Divorced
     # beneficiaries are outside the maximum. No dual entitlement or deductions.
@@ -484,11 +500,11 @@ def family(person, pia, maximum, *, credit=0, support=None, widows=None):
     for i, (full, member) in enumerate(zip(fulls, person.relatives, strict=True)):
         key = f"{i}."
         outside = "divorced" in member.relationship
-        rate = full if outside else dime(full * ratio)
+        rate = full if outside else down(full * ratio)
         counted = 0 if outside else rate
         reserve += counted
         factor = auxiliary_factor(member)
-        payment = dime(rate * factor)
+        payment = down(rate * factor)
         exact[key + "standard"] = exact[key + "rate"] = money(rate)
         exact[key + "counted"] = money(counted)
         exact[key + "factor"] = str(factor)

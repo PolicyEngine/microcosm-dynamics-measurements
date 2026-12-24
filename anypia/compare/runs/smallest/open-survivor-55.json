@@ -1,0 +1,449 @@
+{
+  "annual_aimes": [
+    [
+      1985,
+      126
+    ]
+  ],
+  "annual_ours": [
+    {
+      "0.full": "85.00",
+      "0.paid": "85.00",
+      "exact": {
+        "0.adjusted": "85.00",
+        "0.counted": "85.00",
+        "0.factor": "1",
+        "0.paid": "85.00",
+        "0.rate": "85.00",
+        "0.standard": "85.00",
+        "aime": 126,
+        "available": "170.10",
+        "base": "113.40",
+        "original": "85.00",
+        "payment_month": "1985-04-01",
+        "subject": "85.00",
+        "total": "85.00",
+        "whole_total": "85.00",
+        "worker_factor": "1"
+      },
+      "insured": true,
+      "maximum": "170.10",
+      "month": 4,
+      "pia": "113.40",
+      "year": 1985
+    }
+  ],
+  "annual_ssa": [
+    {
+      "amounts": {
+        "0.full": "85.00",
+        "0.paid": "85.00",
+        "insured": true,
+        "maximum": "170.10",
+        "pia": "113.40"
+      },
+      "checks": {
+        "eligibility": 1985,
+        "expected": {
+          "aime": 126,
+          "benchmark": 1985,
+          "divisor": 348
+        },
+        "index_witness": true,
+        "indexed_years": 5,
+        "mismatches": {
+          "proof": "ValueError('Unverified full-family calculation (reduced_benefit_history_before_1978)')"
+        },
+        "observed_or_inferred": {
+          "aime": 126,
+          "benchmark": 1985,
+          "divisor": 348,
+          "factor": "0.00000"
+        }
+      },
+      "date": "1985-04-01",
+      "detail": {
+        "coverage_years": 2,
+        "dividends": [
+          [
+            "43978.38",
+            348
+          ]
+        ],
+        "method": "L",
+        "pias": {
+          "Special Minimum": "0.00"
+        }
+      },
+      "methods": [
+        "L"
+      ],
+      "raw_output": "999-99-9999 10/01/1984  113.40  170.10   85.00   85.00 L C1 T\n"
+    }
+  ],
+  "bucket": "open",
+  "checks": {
+    "eligibility": 1985,
+    "expected": {
+      "aime": 126,
+      "benchmark": 1985,
+      "divisor": 348
+    },
+    "index_witness": true,
+    "indexed_years": 5,
+    "mismatches": {
+      "proof": "ValueError('Unverified full-family calculation (reduced_benefit_history_before_1978)')"
+    },
+    "observed_or_inferred": {
+      "aime": 126,
+      "benchmark": 1985,
+      "divisor": 348,
+      "factor": "0.00000"
+    }
+  },
+  "detail": {
+    "coverage_years": 2,
+    "dividends": [
+      [
+        "43978.38",
+        348
+      ]
+    ],
+    "method": "L",
+    "pias": {
+      "Special Minimum": "0.00"
+    }
+  },
+  "differences": [],
+  "exact": {
+    "0.adjusted": "85.00",
+    "0.counted": "85.00",
+    "0.factor": "1",
+    "0.paid": "85.00",
+    "0.rate": "85.00",
+    "0.standard": "85.00",
+    "aime": 126,
+    "available": "170.10",
+    "base": "113.40",
+    "original": "85.00",
+    "payment_month": "1985-04-01",
+    "subject": "85.00",
+    "total": "85.00",
+    "whole_total": "85.00",
+    "worker_factor": "1"
+  },
+  "family": "survivor",
+  "fingerprint": "bb429562c694a9ffe25c1acec6487f14df3fb67587efcc4643eb9219a175155a",
+  "full_family": {
+    "annual_aimes": [
+      [
+        1985,
+        126
+      ]
+    ],
+    "annual_ssa": [
+      {
+        "amounts": {
+          "0.full": "113.40",
+          "0.paid": "86.00",
+          "1.full": "85.00",
+          "1.paid": "72.00",
+          "insured": true,
+          "maximum": "170.10",
+          "pia": "113.40"
+        },
+        "checks": {
+          "eligibility": 1985,
+          "expected": {
+            "aime": 126,
+            "benchmark": 1985,
+            "divisor": 348
+          },
+          "index_witness": true,
+          "indexed_years": 5,
+          "mismatches": {},
+          "observed_or_inferred": {
+            "aime": 126,
+            "benchmark": 1985,
+            "divisor": 348,
+            "factor": "0.00000"
+          }
+        },
+        "date": "1985-04-01",
+        "detail": {
+          "coverage_years": 2,
+          "dividends": [
+            [
+              "43978.38",
+              348
+            ]
+          ],
+          "method": "L",
+          "pias": {
+            "Special Minimum": "0.00"
+          }
+        },
+        "methods": [
+          "L",
+          "L"
+        ],
+        "raw_output": "999-99-9999 04/02/1922  113.40  170.10  113.40   86.00 L D  T\n999-99-9999 10/01/1984  113.40  170.10   85.00   72.00 L C1 T\n"
+      }
+    ],
+    "bucket": "refused_ours",
+    "checks": {
+      "eligibility": 1985,
+      "expected": {
+        "aime": 126,
+        "benchmark": 1985,
+        "divisor": 348
+      },
+      "index_witness": true,
+      "indexed_years": 5,
+      "mismatches": {},
+      "observed_or_inferred": {
+        "aime": 126,
+        "benchmark": 1985,
+        "divisor": 348,
+        "factor": "0.00000"
+      }
+    },
+    "detail": {
+      "coverage_years": 2,
+      "dividends": [
+        [
+          "43978.38",
+          348
+        ]
+      ],
+      "method": "L",
+      "pias": {
+        "Special Minimum": "0.00"
+      }
+    },
+    "family": "survivor",
+    "insurance": {
+      "currently": true,
+      "fully": false
+    },
+    "kind": "survivor",
+    "limits": [
+      "SSA reports only the combined insured flag. SSA quarter counts are unchecked.",
+      "SSA does not print pre-dollar auxiliary payments.",
+      "The implied indexing year is a separate diagnostic from SSA's printed wages."
+    ],
+    "messages": [],
+    "methods": [
+      "L",
+      "L"
+    ],
+    "ours": {
+      "insured": true
+    },
+    "quarters": {
+      "1937": 0,
+      "1938": 0,
+      "1939": 0,
+      "1940": 0,
+      "1941": 0,
+      "1942": 0,
+      "1943": 0,
+      "1944": 0,
+      "1945": 0,
+      "1946": 0,
+      "1947": 0,
+      "1948": 0,
+      "1949": 0,
+      "1950": 0,
+      "1951": 0,
+      "1952": 0,
+      "1953": 0,
+      "1954": 0,
+      "1955": 0,
+      "1956": 0,
+      "1957": 0,
+      "1958": 0,
+      "1959": 0,
+      "1960": 0,
+      "1961": 0,
+      "1962": 0,
+      "1963": 0,
+      "1964": 0,
+      "1965": 0,
+      "1966": 0,
+      "1967": 0,
+      "1968": 0,
+      "1969": 0,
+      "1970": 0,
+      "1971": 0,
+      "1972": 0,
+      "1973": 0,
+      "1974": 0,
+      "1975": 0,
+      "1976": 0,
+      "1977": 0,
+      "1978": 0,
+      "1979": 0,
+      "1980": 0,
+      "1981": 0,
+      "1982": 4,
+      "1983": 4,
+      "1984": 0,
+      "1985": 0
+    },
+    "raw_output": "999-99-9999 04/02/1922  113.40  170.10  113.40   86.00 L D  T\n999-99-9999 10/01/1984  113.40  170.10   85.00   72.00 L C1 T\n",
+    "refusal": "reduced_benefit_history_before_1978",
+    "run_id": "d2bb37d9a9ba4609b0b10164c27d2df6",
+    "ssa": {
+      "0.full": "113.40",
+      "0.paid": "86.00",
+      "1.full": "85.00",
+      "1.paid": "72.00",
+      "insured": true,
+      "maximum": "170.10",
+      "pia": "113.40"
+    },
+    "status": "ran",
+    "wage_only": {
+      "0.full": "113.40",
+      "0.paid": "86.00",
+      "1.full": "85.00",
+      "1.paid": "72.00",
+      "insured": true,
+      "maximum": "170.10",
+      "pia": "113.40"
+    }
+  },
+  "insurance": {
+    "currently": true,
+    "fully": false
+  },
+  "kind": "survivor",
+  "limits": [
+    "SSA reports only the combined insured flag. SSA quarter counts are unchecked.",
+    "SSA does not print pre-dollar auxiliary payments.",
+    "The implied indexing year is a separate diagnostic from SSA's printed wages.",
+    "Only currently insured. Widows excluded from payable shares.",
+    "SSA award verification incomplete. Some PIAs or dividends may be unchecked.",
+    "Agreement covers benefit amounts. It does not verify every step our code took. An error that changes no amount for a family can go undetected for that family.",
+    "SSA's printed regular earnings are not compared with the input file."
+  ],
+  "messages": [],
+  "methods": [
+    "L"
+  ],
+  "nonpayable": {
+    "ours": {},
+    "refusal": "reduced_benefit_history_before_1978",
+    "ssa": {
+      "0.full": "113.40",
+      "0.paid": "86.00"
+    }
+  },
+  "ours": {
+    "0.full": "85.00",
+    "0.paid": "85.00",
+    "insured": true,
+    "maximum": "170.10",
+    "pia": "113.40"
+  },
+  "payable_indices": [
+    1
+  ],
+  "person": {
+    "benefit": "1985-04-01",
+    "birth": "1927-01-02",
+    "claim": "1985-04-01",
+    "death": "1985-04-01",
+    "earnings": {
+      "1982": 40000,
+      "1983": 10000
+    },
+    "onset": null,
+    "relatives": [
+      {
+        "birth": "1922-04-02",
+        "onset": null,
+        "relationship": "widow",
+        "start": "1985-04-01"
+      },
+      {
+        "birth": "1984-10-01",
+        "onset": null,
+        "relationship": "child",
+        "start": "1985-04-01"
+      }
+    ],
+    "sex": "female"
+  },
+  "quarters": {
+    "1937": 0,
+    "1938": 0,
+    "1939": 0,
+    "1940": 0,
+    "1941": 0,
+    "1942": 0,
+    "1943": 0,
+    "1944": 0,
+    "1945": 0,
+    "1946": 0,
+    "1947": 0,
+    "1948": 0,
+    "1949": 0,
+    "1950": 0,
+    "1951": 0,
+    "1952": 0,
+    "1953": 0,
+    "1954": 0,
+    "1955": 0,
+    "1956": 0,
+    "1957": 0,
+    "1958": 0,
+    "1959": 0,
+    "1960": 0,
+    "1961": 0,
+    "1962": 0,
+    "1963": 0,
+    "1964": 0,
+    "1965": 0,
+    "1966": 0,
+    "1967": 0,
+    "1968": 0,
+    "1969": 0,
+    "1970": 0,
+    "1971": 0,
+    "1972": 0,
+    "1973": 0,
+    "1974": 0,
+    "1975": 0,
+    "1976": 0,
+    "1977": 0,
+    "1978": 0,
+    "1979": 0,
+    "1980": 0,
+    "1981": 0,
+    "1982": 4,
+    "1983": 4,
+    "1984": 0,
+    "1985": 0
+  },
+  "raw_output": "999-99-9999 10/01/1984  113.40  170.10   85.00   85.00 L C1 T\n",
+  "run_id": "d2bb37d9a9ba4609b0b10164c27d2df6",
+  "shrink_attempts": 13,
+  "source": "survivor-55",
+  "ssa": {
+    "0.full": "85.00",
+    "0.paid": "85.00",
+    "insured": true,
+    "maximum": "170.10",
+    "pia": "113.40"
+  },
+  "status": "ran",
+  "wage_only": {
+    "0.full": "85.00",
+    "0.paid": "85.00",
+    "insured": true,
+    "maximum": "170.10",
+    "pia": "113.40"
+  }
+}

@@ -37,6 +37,14 @@ def printed(result, family):
     return amounts
 
 
+def stated(result):
+    """The award in SSA's main output, as a saved row keeps it for each date."""
+    return {
+        "amounts": {"insured": result["insured_status"]["combined"], **printed(result, "retired")},
+        "methods": [r["method"] for r in result["benefits"]],
+    }
+
+
 def observe(person, directory, rid):
     """Check the file even when the calculator cannot produce an answer."""
     try:
@@ -301,10 +309,6 @@ def annual_evidence(p, row, final, directory, observed):
             elif audit["mismatches"]:
                 errors[str(day)] = audit["mismatches"]
             detail = award_detail(person, result, text)
-            if detail["method"] == "N":
-                row["limits"].append(
-                    f"{day} transitional guarantee borrows SSA's PIA and family maximum."
-                )
             if day == p.benefit:
                 row["detail"] = detail
             if day in schedule:
@@ -312,11 +316,7 @@ def annual_evidence(p, row, final, directory, observed):
                 awards.append(
                     {
                         "date": day.isoformat(),
-                        "amounts": {
-                            "insured": result["insured_status"]["combined"],
-                            **printed(result, "retired"),
-                        },
-                        "methods": [r["method"] for r in result["benefits"]],
+                        **stated(result),
                         "raw_output": result["raw_output"],
                         "detail": detail,
                         "checks": audit,

@@ -121,6 +121,24 @@ def test_widow_and_disabled():
     assert eligibility(replace(p, onset=date(2005, 1, 1))) == 2004
 
 
+def test_currently_only_rejects_widow():
+    record = gross.WorkerRecord(
+        gross.FamilyKind.SURVIVOR,
+        2002,
+        Fraction(500),
+        insured_at_death=gross.InsuredAtDeath.CURRENTLY_ONLY,
+    )
+    widow = Claim("widow", date(1942, 1, 2), date(2002, 1, 1))
+    with pytest.raises(gross.InvalidFamilyInput, match="requires a fully insured worker"):
+        gross.family_benefits(
+            gross.record_state(record, PARAMS),
+            [beneficiary(0, widow, None)],
+            payment_month=gross.YearMonth(2002, 1),
+            params=PARAMS,
+            standalone=True,
+        )
+
+
 def test_december_and_history_cutoff():
     p = retired(date(1943, 1, 2))
     nov = replace(p, benefit=date(2005, 11, 1))

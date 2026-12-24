@@ -1,0 +1,428 @@
+{
+  "annual_aimes": [
+    [
+      1987,
+      392
+    ]
+  ],
+  "annual_ours": [
+    {
+      "0.full": "308.70",
+      "0.paid": "308.00",
+      "exact": {
+        "0.adjusted": "308.70",
+        "0.counted": "0.00",
+        "0.factor": "1",
+        "0.paid": "308.70",
+        "0.rate": "308.70",
+        "0.standard": "308.70",
+        "aime": 392,
+        "available": "457.40",
+        "base": "272.70",
+        "original": "0.00",
+        "payment_month": "1987-05-01",
+        "subject": "0.00",
+        "total": "308.70",
+        "whole_total": "308.00",
+        "worker_factor": "1"
+      },
+      "insured": true,
+      "maximum": "457.40",
+      "month": 5,
+      "pia": "304.90",
+      "year": 1987
+    }
+  ],
+  "annual_ssa": [
+    {
+      "amounts": {
+        "0.full": "308.90",
+        "0.paid": "308.00",
+        "insured": true,
+        "maximum": "463.60",
+        "pia": "308.90"
+      },
+      "checks": {
+        "eligibility": 1983,
+        "expected": {
+          "aime": 392,
+          "benchmark": 1983,
+          "divisor": 324
+        },
+        "index_witness": true,
+        "indexed_years": 35,
+        "mismatches": {},
+        "observed_or_inferred": {
+          "aime": 392,
+          "benchmark": 1983,
+          "divisor": 324,
+          "factor": "0.00000"
+        }
+      },
+      "date": "1987-05-01",
+      "detail": {
+        "coverage_years": 26,
+        "dividends": [
+          [
+            "64550.00",
+            324
+          ],
+          [
+            "127034.48",
+            324
+          ]
+        ],
+        "method": "C",
+        "pias": {
+          "Special Minimum": "308.90",
+          "Transitional Guarantee (1977 Act)": "248.50"
+        }
+      },
+      "methods": [
+        "C"
+      ],
+      "raw_output": "999-99-9999 05/02/1922  308.90  463.60  308.90  308.00 C D6 T\n"
+    }
+  ],
+  "annual_trials": {
+    "no_inheritance": [
+      {
+        "0.full": "304.90",
+        "0.paid": "304.00",
+        "exact": {
+          "0.adjusted": "304.90",
+          "0.counted": "0.00",
+          "0.factor": "1",
+          "0.paid": "304.90",
+          "0.rate": "304.90",
+          "0.standard": "304.90",
+          "aime": 392,
+          "available": "457.40",
+          "base": "272.70",
+          "original": "0.00",
+          "payment_month": "1987-05-01",
+          "subject": "0.00",
+          "total": "304.90",
+          "whole_total": "304.00",
+          "worker_factor": "1"
+        },
+        "insured": true,
+        "maximum": "457.40",
+        "month": 5,
+        "pia": "304.90",
+        "year": 1987
+      }
+    ],
+    "no_inheritance+special_minimum": [
+      {
+        "0.full": "304.90",
+        "0.paid": "304.00",
+        "exact": {
+          "0.adjusted": "304.90",
+          "0.counted": "0.00",
+          "0.factor": "1",
+          "0.paid": "304.90",
+          "0.rate": "304.90",
+          "0.standard": "304.90",
+          "aime": 392,
+          "available": "457.40",
+          "base": "272.70",
+          "original": "0.00",
+          "payment_month": "1987-05-01",
+          "subject": "0.00",
+          "total": "304.90",
+          "whole_total": "304.00",
+          "worker_factor": "1"
+        },
+        "insured": true,
+        "maximum": "457.40",
+        "month": 5,
+        "pia": "304.90",
+        "year": 1987
+      }
+    ],
+    "special_minimum": [
+      {
+        "0.full": "308.70",
+        "0.paid": "308.00",
+        "exact": {
+          "0.adjusted": "308.70",
+          "0.counted": "0.00",
+          "0.factor": "1",
+          "0.paid": "308.70",
+          "0.rate": "308.70",
+          "0.standard": "308.70",
+          "aime": 392,
+          "available": "457.40",
+          "base": "272.70",
+          "original": "0.00",
+          "payment_month": "1987-05-01",
+          "subject": "0.00",
+          "total": "308.70",
+          "whole_total": "308.00",
+          "worker_factor": "1"
+        },
+        "insured": true,
+        "maximum": "457.40",
+        "month": 5,
+        "pia": "304.90",
+        "year": 1987
+      }
+    ]
+  },
+  "bucket": "disagreed",
+  "cause": "no_inheritance+special_minimum",
+  "checks": {
+    "eligibility": 1983,
+    "expected": {
+      "aime": 392,
+      "benchmark": 1983,
+      "divisor": 324
+    },
+    "index_witness": true,
+    "indexed_years": 35,
+    "mismatches": {},
+    "observed_or_inferred": {
+      "aime": 392,
+      "benchmark": 1983,
+      "divisor": 324,
+      "factor": "0.00000"
+    }
+  },
+  "detail": {
+    "coverage_years": 26,
+    "dividends": [
+      [
+        "64550.00",
+        324
+      ],
+      [
+        "127034.48",
+        324
+      ]
+    ],
+    "method": "C",
+    "pias": {
+      "Special Minimum": "308.90",
+      "Transitional Guarantee (1977 Act)": "248.50"
+    }
+  },
+  "differences": [
+    "0.full",
+    "1987-05-01.0.full",
+    "1987-05-01.maximum",
+    "1987-05-01.pia",
+    "maximum",
+    "pia"
+  ],
+  "exact": {
+    "0.adjusted": "308.70",
+    "0.counted": "0.00",
+    "0.factor": "1",
+    "0.paid": "308.70",
+    "0.rate": "308.70",
+    "0.standard": "308.70",
+    "aime": 392,
+    "available": "457.40",
+    "base": "272.70",
+    "original": "0.00",
+    "payment_month": "1987-05-01",
+    "subject": "0.00",
+    "total": "308.70",
+    "whole_total": "308.00",
+    "worker_factor": "1"
+  },
+  "family": "survivor",
+  "fingerprint": "6ccd9a626d62006e26b6f171633da081640e0f75e06a1cce0105fc8c0600e4f2",
+  "insurance": {
+    "currently": false,
+    "fully": true
+  },
+  "kind": "survivor",
+  "limits": [
+    "SSA reports only the combined insured flag. SSA quarter counts are unchecked.",
+    "SSA does not print pre-dollar auxiliary payments.",
+    "The implied indexing year is a separate diagnostic from SSA's printed wages.",
+    "Agreement covers benefit amounts. It does not verify every step our code took. An error that changes no amount for a family can go undetected for that family.",
+    "SSA's printed regular earnings are not compared with the input file."
+  ],
+  "messages": [],
+  "methods": [
+    "C"
+  ],
+  "ours": {
+    "0.full": "308.70",
+    "0.paid": "308.00",
+    "insured": true,
+    "maximum": "457.40",
+    "pia": "304.90"
+  },
+  "person": {
+    "benefit": "1987-05-01",
+    "birth": "1922-01-01",
+    "claim": "1987-05-01",
+    "death": "1987-05-01",
+    "earnings": {
+      "1955": 1090,
+      "1956": 1090,
+      "1957": 1090,
+      "1958": 1090,
+      "1959": 1240,
+      "1960": 1240,
+      "1961": 1240,
+      "1962": 1240,
+      "1963": 1240,
+      "1964": 1240,
+      "1965": 1240,
+      "1966": 1710,
+      "1967": 1710,
+      "1968": 2000,
+      "1969": 2000,
+      "1970": 2000,
+      "1971": 2000,
+      "1972": 2340,
+      "1973": 2800,
+      "1974": 3430,
+      "1975": 3660,
+      "1976": 3970,
+      "1977": 4290,
+      "1978": 4600,
+      "1981": 7000,
+      "1982": 8000
+    },
+    "onset": null,
+    "relatives": [
+      {
+        "birth": "1922-05-02",
+        "onset": null,
+        "relationship": "divorced_widow",
+        "start": "1987-05-01"
+      }
+    ],
+    "sex": "female"
+  },
+  "quarters": {
+    "1937": 0,
+    "1938": 0,
+    "1939": 0,
+    "1940": 0,
+    "1941": 0,
+    "1942": 0,
+    "1943": 0,
+    "1944": 0,
+    "1945": 0,
+    "1946": 0,
+    "1947": 0,
+    "1948": 0,
+    "1949": 0,
+    "1950": 0,
+    "1951": 0,
+    "1952": 0,
+    "1953": 0,
+    "1954": 0,
+    "1955": 4,
+    "1956": 4,
+    "1957": 4,
+    "1958": 4,
+    "1959": 4,
+    "1960": 4,
+    "1961": 4,
+    "1962": 4,
+    "1963": 4,
+    "1964": 4,
+    "1965": 4,
+    "1966": 4,
+    "1967": 4,
+    "1968": 4,
+    "1969": 4,
+    "1970": 4,
+    "1971": 4,
+    "1972": 4,
+    "1973": 4,
+    "1974": 4,
+    "1975": 4,
+    "1976": 4,
+    "1977": 4,
+    "1978": 4,
+    "1979": 0,
+    "1980": 0,
+    "1981": 4,
+    "1982": 4,
+    "1983": 0,
+    "1984": 0,
+    "1985": 0,
+    "1986": 0,
+    "1987": 0
+  },
+  "raw_output": "999-99-9999 05/02/1922  308.90  463.60  308.90  308.00 C D6 T\n",
+  "run_id": "d2bb37d9a9ba4609b0b10164c27d2df6",
+  "shrink_attempts": 112,
+  "source": "survivor-686",
+  "ssa": {
+    "0.full": "308.90",
+    "0.paid": "308.00",
+    "insured": true,
+    "maximum": "463.60",
+    "pia": "308.90"
+  },
+  "ssa_verified": true,
+  "status": "ran",
+  "trials": {
+    "no_inheritance": {
+      "ours": {
+        "0.full": "304.90",
+        "0.paid": "304.00",
+        "insured": true,
+        "maximum": "457.40",
+        "pia": "304.90"
+      },
+      "ssa": {
+        "0.full": "308.90",
+        "0.paid": "308.00",
+        "insured": true,
+        "maximum": "463.60",
+        "pia": "308.90"
+      }
+    },
+    "no_inheritance+special_minimum": {
+      "ours": {
+        "0.full": "304.90",
+        "0.paid": "304.00",
+        "insured": true,
+        "maximum": "457.40",
+        "pia": "304.90"
+      },
+      "ssa": {
+        "0.full": "304.90",
+        "0.paid": "304.00",
+        "insured": true,
+        "maximum": "457.40",
+        "pia": "304.90"
+      }
+    },
+    "special_minimum": {
+      "ours": {
+        "0.full": "308.70",
+        "0.paid": "308.00",
+        "insured": true,
+        "maximum": "457.40",
+        "pia": "304.90"
+      },
+      "ssa": {
+        "0.full": "304.90",
+        "0.paid": "304.00",
+        "insured": true,
+        "maximum": "457.40",
+        "pia": "304.90"
+      }
+    }
+  },
+  "wage_only": {
+    "0.full": "304.90",
+    "0.paid": "304.00",
+    "insured": true,
+    "maximum": "457.40",
+    "pia": "304.90"
+  },
+  "why_pair": "The batch survivor calculation omits the deceased worker\u2019s delayed credits. SSA selected the special minimum instead of the ordinary wage-indexed formula."
+}

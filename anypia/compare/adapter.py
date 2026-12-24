@@ -239,7 +239,7 @@ def dollars(amount):
     return f"{int(cents) // 100}.{int(cents) % 100:02d}"
 
 
-def recomputation_steps(person, year, params, history_colas, undo_correction=False):
+def recomputation_steps(person, year, params, history_colas):
     # ecfr_20cfr_404_281.xml "do not use your earnings in the year you
     # become entitled" in the initial computation. Keep original factors.
     dates = computation_dates(person)
@@ -255,7 +255,7 @@ def recomputation_steps(person, year, params, history_colas, undo_correction=Fal
     aime = statutory_aime.aime(initial, params=params, **dates)
     original = Fraction(str(benefits.pia(aime, year, params)))
     years = tuple(range(person.claim.year, person.benefit.year))
-    colas = applicable(year, person.claim, history_colas, undo_correction)
+    colas = applicable(year, month(person.claim), history_colas)
     claim = {
         "year": person.claim.year,
         "month": person.claim.month,
@@ -263,29 +263,14 @@ def recomputation_steps(person, year, params, history_colas, undo_correction=Fal
         "base": dollars(original),
         "pia": dollars(gross.increase_by_colas(original, colas)),
     }
-    if not undo_correction:
-        return claim, recompute.recompute_sequence(
-            basis, history, years, original, params, history_colas
-        )
-    # RS 00601.122. Carry the accepted base across the July 2001 correction.
-    earlier = tuple(y for y in years if y < 2001)
-    steps = recompute.recompute_sequence(
-        basis, history, earlier, original, params, original_rates(history_colas)
-    )
-    balance = steps[-1].eligibility_pia_in_force if steps else original
-    return claim, steps + recompute.recompute_sequence(
-        basis, history, years[len(earlier) :], balance, params, history_colas
+    return claim, recompute.recompute_sequence(
+        basis, history, years, original, params, history_colas
     )
 
 
-def original_rates(history):
-    return {**history, 1999: history[1999] - Fraction(1, 10)}
-
-
-def applicable(year, day, history, undo_correction):
-    if undo_correction and day < date(2001, 7, 1):
-        history = original_rates(history)
-    return gross.applicable_cola_percents(year, month(day), history)
+def applicable(year, payment, history):
+    rates = gross.applicable_cola_percents(year, payment, history)
+    return gross.cola_percents_as_paid(rates, year, payment)
 
 
 def recomputed(steps, colas, trial_base):
@@ -328,7 +313,6 @@ def calculate(
     history_colas=COLAS,
     inherit=True,
     accept_small=False,
-    undo_correction=False,
 ):
     check_years(person)
     year = eligibility(person)
@@ -338,10 +322,10 @@ def calculate(
     # lii_usc_402_415_excerpts.txt 415(i)(2)(A), "effective with the month
     # of December" and "without regard to the time of entitlement".
     payment = month(person.benefit)
-    colas = applicable(year, person.benefit, history_colas, undo_correction)
+    colas = applicable(year, payment, history_colas)
     if family == "recompute":
         amounts = {"pia": dollars(gross.increase_by_colas(pia, colas))}
-        initial, steps = recomputation_steps(person, year, params, history_colas, undo_correction)
+        initial, steps = recomputation_steps(person, year, params, history_colas)
         amounts["annual"] = [initial]
         trial_base = Fraction(initial["base"]) if accept_small else None
         for step in steps:
@@ -350,8 +334,7 @@ def calculate(
                 continue
             carried = None
             if trial_base is not None:
-                day = date(step.effective_month.year, 1, 1)
-                past = applicable(year, day, history_colas, undo_correction)
+                past = applicable(year, step.effective_month, history_colas)
                 carried = trial_base, gross.increase_by_colas(trial_base, past)
             item = january(step, carried)
             if accept_small:
@@ -374,6 +357,8 @@ def calculate(
         early,
         credits if retired else 0,
         birth,
+        # SSA prints nonpayable widow amounts too. insurance_status checks eligibility separately.
+        insured_at_death=gross.InsuredAtDeath.FULLY if person.death else None,
     )
     state = gross.record_state(record, params)
     inherited = None

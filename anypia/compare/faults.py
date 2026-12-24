@@ -21,6 +21,7 @@ from types import CodeType, FunctionType, SimpleNamespace
 from unittest.mock import patch
 
 import adapter
+import causes
 import evidence
 import wage
 from causes import explain
@@ -41,6 +42,11 @@ from pinned import (
 )
 
 CROSSINGS = {"January crosses up": 7780, "January crosses down": 8200}
+EARLY_COLA = "1999 at 2.5% before July 2001"
+LATE_COLA = "1999 at 2.4% in July 2001"
+LATE_START = "1999 at 2.5% in December 1999"
+# Only verify_rules opens a $1 conflict. FAULTS omits this one because nothing else can catch it.
+UNCHECKED = "skip the rules for uninsured workers"
 
 # Each entry declares one target family. Mutations are ephemeral and single-threaded.
 FAULTS = [
@@ -52,6 +58,7 @@ FAULTS = [
     ("adapter", "one fewer early month", "retired"),
     ("adapter", "omit delayed credits", "retired"),
     ("adapter", "no widow reduction", "survivor"),
+    ("adapter", "omit credits for disabled widows", "survivor"),
     ("parameter", "halve taxable bases", "disabled"),
     ("parameter", "zero 1990 COLA", "retired"),
     ("parsed", "PIA plus a cent", "retired"),
@@ -63,6 +70,9 @@ FAULTS = [
     ("parameter", "default 1999 at 3.5%", "retired"),
     ("parameter", "zero 1983 COLA", "retired"),
     ("parameter", "shared 1999 at 1.5%", "retired"),
+    ("engine", EARLY_COLA, "recompute"),
+    ("engine", LATE_COLA, "recompute"),
+    ("engine", LATE_START, "retired"),
     ("adapter", "widow onset one year early", "survivor"),
     ("engine", "accept every positive gain", "recompute"),
     ("adapter", "currently insured treated as fully insured", "survivor"),
@@ -74,7 +84,7 @@ FAULTS = [
     ("engine", "cap annual credits at three", "insured"),
     ("rebuild", "wrong 1990 coverage threshold", "insured"),
     ("adapter", "keep nonpayable claimants", "survivor"),
-    ("rebuild", "reindex a special minimum", "survivor"),
+    ("rebuild", "withhold reindexing above a special minimum", "survivor"),
     *(("adapter", f"earlier payment in {f}", f) for f in FAMILIES if f != "recompute"),
     ("adapter", "drop claim-year earnings", "recompute"),
     ("engine", "truncate record PIA", "disabled"),
@@ -96,6 +106,12 @@ FAULTS = [
 def no_widow_reduction(value):
     if value.role in (gross.Role.WIDOW, gross.Role.SURVIVING_DIVORCED_SPOUSE):
         return replace(value, reduction_months=0)
+    return value
+
+
+def no_disabled_widow_credits(value):
+    if value.role is gross.Role.DISABLED_WIDOW:
+        return replace(value, original_benefit_basis=None)
     return value
 
 
@@ -161,20 +177,36 @@ def parsed_fault(name, result):
 
 def substitution(module, name, original, replacement):
     """Change one expression inside the pinned calculation, in memory only."""
-    source = inspect.getsource(getattr(module, name))
+    function = getattr(module, name)
+    source = inspect.getsource(function)
     assert source.count(original) == 1
     edited = compile(source.replace(original, replacement), module.__file__, "exec")
     (body,) = (c for c in edited.co_consts if isinstance(c, CodeType) and c.co_name == name)
-    return patch.object(module, name, FunctionType(body, vars(module)))
+    # Keep the defaults, or every call that relies on one fails whatever the change.
+    changed = FunctionType(body, vars(module), name, function.__defaults__)
+    changed.__kwdefaults__ = function.__kwdefaults__
+    return patch.object(module, name, changed)
 
 
 @contextmanager
 def planted(name, person=None):
     """Keep one fault in place, for the comparison and for every switch tried on it."""
-    if name in CROSSINGS:
-        yield replace(person, earnings={**person.earnings, 1998: CROSSINGS[name]})
-        return
-    if name == "full household payment plus $1":
+    # Both the public helper and recompute's validated helper read these globals.
+    if name == EARLY_COLA or name in CROSSINGS:
+        change = patch.object(gross, "_DECEMBER_1999_COLA_AS_PAID", Fraction("2.5"))
+    elif name == LATE_COLA:
+        change = patch.object(gross, "_AS_PAID_1999_MONTHS", ((1999, 12), (2001, 7)))
+    elif name == LATE_START:
+        change = patch.object(gross, "_AS_PAID_1999_MONTHS", ((2000, 1), (2001, 6)))
+    elif name == UNCHECKED:
+        check = causes.verify_rules
+
+        def insured_only(person, row, ours, *args):
+            if ours["insured"]:
+                check(person, row, ours, *args)
+
+        change = patch.object(causes, "verify_rules", insured_only)
+    elif name == "full household payment plus $1":
 
         def full(p, family, **kwargs):
             result = adapter.calculate(p, family, **kwargs)
@@ -184,7 +216,14 @@ def planted(name, person=None):
 
         change = patch.object(evidence, "calculate", full)
     elif name == "omit age in historical cutoff":
-        change = substitution(gross, "_refuse_historical_auxiliary", "year + first_age", "year")
+        # RS 00615.301 B.1.e uses age now. RS 00615.005 C uses the date of first entitlement,
+        # which the engine lacks and bounds by birth year plus the earliest possible age.
+        with (
+            patch.object(gross, "_dwb_under_60", return_value=False),
+            substitution(gross, "_refuse_historical_auxiliary", "year + first_age", "year"),
+        ):
+            yield
+        return
     elif name == "adapter wage index plus one cent":
         y = wage.eligibility(person) - 2
         params = replace(PARAMS, nawi={**PARAMS.nawi, y: PARAMS.nawi[y] + 0.01})
@@ -206,7 +245,10 @@ def planted(name, person=None):
 
         change = patch.object(coverage, "insured_status", omit)
     elif name == "allow 1979 transitional wages":
-        change = substitution(wage, "award", "y < 1979 and a", "y <= 1979 and a")
+        # TransGuar.cpp:79 takes only a record that starts before 1979.
+        change = substitution(
+            wage, "guarantee", "min(p.earnings) >= 1979", "min(p.earnings) > 1979"
+        )
     elif name == "lose one minimum year":
         change = substitution(wage, "minimum", "covered - 10", "covered - 11")
     elif name.startswith("earlier payment in "):
@@ -284,9 +326,13 @@ def planted(name, person=None):
         change = patch.dict(wage.QC, {1990: 540})
     elif name == "keep nonpayable claimants":
         change = patch.object(evidence, "payable", lambda p: p)
-    elif name == "reindex a special minimum":
-        change = patch.object(
-            wage, "reindex_allowed", lambda method: method in {"C", "L", "O", "S"}
+    elif name == "withhold reindexing above a special minimum":
+        # The law's rule in place of the program's (ReindWid.cpp:76–90).
+        change = substitution(
+            wage,
+            "award",
+            "not in without and before",
+            'not in without and before and method != "C"',
         )
     elif name == "halve taxable bases":
         bases = {y: v / 2 for y, v in PARAMS.wage_base.items()}
@@ -337,6 +383,11 @@ def planted(name, person=None):
             "one fewer early month": (adapter, "reduction", lambda n: max(0, n - 1)),
             "omit delayed credits": (adapter, "credit_months", lambda _: 0),
             "no widow reduction": (adapter, "beneficiary", no_widow_reduction),
+            "omit credits for disabled widows": (
+                adapter,
+                "beneficiary",
+                no_disabled_widow_credits,
+            ),
         }[name]
         original = getattr(module, attribute)
 
@@ -351,24 +402,16 @@ def planted(name, person=None):
 
 
 def mutated(person, family, name):
-    with planted(name, person) as variant:
-        return adapter.calculate(variant or person, family)
+    with planted(name, person):
+        return adapter.calculate(person, family)
 
 
 def replay(person, row, kind, name, directory):
     """Return "unseen", "open" (caught) or the cause that explained the fault away."""
-    with planted(name, person) as variant:
-        person = variant or person
+    with planted(name, person):
         rid = run_cases.start_run(directory)
         changed = explain(person, evidence.run(person, row["family"], directory, rid))
     # The healthy result serves only to identify whether the mutation had an effect.
-    if (
-        name == "allow 1979 transitional wages"
-        and "N" in row["methods"]
-        and person.earnings.get(1979)
-        and not any(a for y, a in person.earnings.items() if y < 1979)
-    ):
-        return changed.get("cause", changed["bucket"])
     keys = (
         "ours",
         "ssa",
@@ -383,7 +426,7 @@ def replay(person, row, kind, name, directory):
         "quarters_at_benefit",
     )
     if (
-        name in ("retain L for widow-only minimum", "reindex a special minimum")
+        name in ("retain L for widow-only minimum", "withhold reindexing above a special minimum")
         and row["detail"]["method"] == "C"
     ):
         return changed.get("cause", changed["bucket"])
@@ -502,23 +545,32 @@ def experiment(path, limit):
                 sample = searches[:limit]
             elif name == "lose one minimum year":
                 sample = minima[:limit]
-            elif name in CROSSINGS or name == "allow 1979 transitional wages":
-                if name in CROSSINGS:
+            elif name in (
+                *CROSSINGS,
+                EARLY_COLA,
+                LATE_COLA,
+                LATE_START,
+                "allow 1979 transitional wages",
+            ):
+                if name != "allow 1979 transitional wages":
+                    months = {
+                        **dict.fromkeys(CROSSINGS, date(2000, 1, 1)),
+                        LATE_START: date(1999, 12, 1),
+                    }
+                    wages = {**dict.fromkeys(range(1989, 1998), 4000), 1999: 420}
                     p = Person(
                         date(1937, 1, 2),
                         "male",
-                        {**dict.fromkeys(range(1989, 1998), 4000), 1998: 8500, 1999: 420},
+                        {**wages, 1998: CROSSINGS.get(name, 8500)},
                         date(1999, 1, 1),
-                        date(2000, 1, 1),
+                        months.get(name, date(2001, 7, 1)),
                     )
                 else:
                     day = date(1987, 12, 1)
                     p = Person(
                         date(1922, 1, 1),
                         "female",
-                        dict(
-                            enumerate([0, 200000, 1160, 1241, 1360, 1480, 1560, 1640, 1760], 1978)
-                        ),
+                        dict(enumerate([200000, 1160, 1241, 1360, 1480, 1560, 1640, 1760], 1979)),
                         day,
                         day,
                     )
@@ -526,7 +578,7 @@ def experiment(path, limit):
                 sample = [(p, dict(baseline, id=name))]
             elif name == "wrong 1990 coverage threshold":
                 sample = threshold[:limit]
-            elif name == "reindex a special minimum":
+            elif name == "withhold reindexing above a special minimum":
                 sample = special[:limit]
             else:
                 sample = samples.get(family, []) + explained
